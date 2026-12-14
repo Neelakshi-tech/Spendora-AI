@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none">
+  <defs>
+    <linearGradient id="cardGrad" x1="54" y1="16" x2="124" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A78BFA" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+    <linearGradient id="checkBadge" x1="22" y1="54" x2="62" y2="94" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7B7" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+  <g transform="rotate(10 92 58)">
+    <rect x="56" y="18" width="66" height="80" rx="14" fill="url(#cardGrad)" />
+    <rect x="70" y="34" width="38" height="7" rx="3.5" fill="#EDE9FE" />
+    <rect x="70" y="50" width="28" height="7" rx="3.5" fill="#DDD6FE" fill-opacity="0.8" />
+    <rect x="70" y="66" width="34" height="7" rx="3.5" fill="#DDD6FE" fill-opacity="0.6" />
+  </g>
+  <circle cx="44" cy="74" r="21" fill="url(#checkBadge)" />
+  <path d="M35 74 L41.5 80.5 L53.5 67.5" stroke="#064E3B" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M132 24 L138 18 M137 32 L145 30 M134 40 L141 44" stroke="#FFAD66" stroke-width="2.6" stroke-linecap="round" />
+</svg>

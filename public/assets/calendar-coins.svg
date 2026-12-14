@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 140" fill="none">
+  <defs>
+    <radialGradient id="calGlow" cx="55%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#0D0F19" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="calCard" x1="56" y1="24" x2="148" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EDE9FE" />
+      <stop offset="100%" stop-color="#C4B5FD" />
+    </linearGradient>
+    <linearGradient id="calTop" x1="56" y1="24" x2="148" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8B5CF6" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+    <linearGradient id="coinGold" x1="142" y1="62" x2="188" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE082" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+  <ellipse cx="115" cy="70" rx="95" ry="56" fill="url(#calGlow)" />
+  <ellipse cx="112" cy="116" rx="58" ry="12" fill="#4C1D95" fill-opacity="0.32" />
+  <g transform="rotate(-12 102 68)">
+    <rect x="58" y="26" width="88" height="82" rx="18" fill="url(#calCard)" />
+    <path d="M58 44 C58 34, 66 26, 76 26 H128 C138 26, 146 34, 146 44 V50 H58 V44 Z" fill="url(#calTop)" />
+    <rect x="74" y="16" width="8" height="18" rx="4" fill="#DDD6FE" />
+    <rect x="98" y="16" width="8" height="18" rx="4" fill="#DDD6FE" />
+    <rect x="122" y="16" width="8" height="18" rx="4" fill="#DDD6FE" />
+    <rect x="72" y="62" width="16" height="14" rx="4" fill="#8B5CF6" fill-opacity="0.28" />
+    <rect x="94" y="62" width="16" height="14" rx="4" fill="#8B5CF6" fill-opacity="0.28" />
+    <rect x="116" y="62" width="16" height="14" rx="4" fill="#8B5CF6" fill-opacity="0.28" />
+    <rect x="72" y="82" width="16" height="14" rx="4" fill="#8B5CF6" fill-opacity="0.28" />
+    <rect x="94" y="82" width="16" height="14" rx="4" fill="#42D6A4" fill-opacity="0.5" />
+    <path d="M98 89 L101 92 L106 86" stroke="#065F46" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <circle cx="164" cy="86" r="22" fill="url(#coinGold)" />
+  <circle cx="164" cy="86" r="15" stroke="#FEF3C7" stroke-width="2" stroke-opacity="0.65" />
+  <path d="M159 80 H169 M159 85 H168 M161 80 C166 80, 166 88, 160 88 L168 94" stroke="#92400E" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M40 52 L42 57 L47 59 L42 61 L40 66 L38 61 L33 59 L38 57 Z" fill="#579BFF" />
+</svg>

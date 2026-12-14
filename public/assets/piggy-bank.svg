@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 150" fill="none">
+  <defs>
+    <radialGradient id="pigGlow" cx="50%" cy="55%" r="50%">
+      <stop offset="0%" stop-color="#EC78C7" stop-opacity="0.32" />
+      <stop offset="65%" stop-color="#8B5CF6" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#0D0F19" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="pigBody" x1="40" y1="32" x2="142" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F9A8D4" />
+      <stop offset="55%" stop-color="#EC78C7" />
+      <stop offset="100%" stop-color="#A855F7" />
+    </linearGradient>
+    <linearGradient id="goldCoin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE082" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+    <linearGradient id="slotCoin" x1="84" y1="12" x2="104" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93C5FD" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+  </defs>
+  <ellipse cx="90" cy="88" rx="76" ry="52" fill="url(#pigGlow)" />
+  <!-- Coin stack left -->
+  <ellipse cx="48" cy="126" rx="22" ry="6" fill="#B45309" />
+  <rect x="26" y="119" width="44" height="7" fill="#D97706" />
+  <ellipse cx="48" cy="119" rx="22" ry="6" fill="url(#goldCoin)" />
+  <!-- Coin stack right -->
+  <ellipse cx="128" cy="127" rx="20" ry="5.5" fill="#B45309" />
+  <rect x="108" y="121" width="40" height="6" fill="#D97706" />
+  <ellipse cx="128" cy="121" rx="20" ry="5.5" fill="url(#goldCoin)" />
+  <!-- Pig legs -->
+  <rect x="54" y="99" width="15" height="22" rx="7" fill="#C084FC" />
+  <rect x="102" y="99" width="15" height="22" rx="7" fill="#9333EA" />
+  <!-- Ear -->
+  <path d="M58 44 C50 25, 72 24, 77 42 Z" fill="#F472B6" />
+  <!-- Body -->
+  <ellipse cx="92" cy="76" rx="46" ry="37" fill="url(#pigBody)" />
+  <ellipse cx="88" cy="52" rx="28" ry="12" fill="#FFFFFF" fill-opacity="0.18" />
+  <!-- Coin slot + dropping coin -->
+  <rect x="78" y="42" width="24" height="5" rx="2.5" fill="#4C1D95" />
+  <ellipse cx="92" cy="27" rx="11" ry="14" transform="rotate(-14 92 27)" fill="url(#slotCoin)" />
+  <!-- Snout -->
+  <ellipse cx="47" cy="78" rx="13" ry="15" fill="#FBCFE8" />
+  <ellipse cx="43" cy="76" rx="2.5" ry="4" fill="#9D174D" />
+  <ellipse cx="51" cy="76" rx="2.5" ry="4" fill="#9D174D" />
+  <!-- Eye -->
+  <circle cx="67" cy="65" r="4.2" fill="#1E1B4B" />
+  <circle cx="65.7" cy="63.6" r="1.4" fill="#FFFFFF" />
+  <!-- Tail -->
+  <path d="M137 72 C148 64, 152 78, 142 82 C136 84, 146 92, 152 86" stroke="#F472B6" stroke-width="4" stroke-linecap="round" fill="none" />
+  <!-- Sparkles -->
+  <path d="M148 36 L150 42 L156 44 L150 46 L148 52 L146 46 L140 44 L146 42 Z" fill="#FFD166" />
+  <path d="M32 48 L33.5 52 L37.5 53.5 L33.5 55 L32 59 L30.5 55 L26.5 53.5 L30.5 52 Z" fill="#A78BFA" />
+</svg>

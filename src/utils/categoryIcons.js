@@ -1,0 +1,66 @@
+import {
+  BookOpen,
+  Car,
+  Coffee,
+  Dumbbell,
+  Film,
+  Gamepad2,
+  GraduationCap,
+  HeartPulse,
+  Home,
+  Layers,
+  Music,
+  Plane,
+  Receipt,
+  ShoppingBag,
+  Smartphone,
+  Sparkles,
+  TrainFront,
+  Utensils,
+} from 'lucide-react';
+
+export const CATEGORY_ICON_MAP = {
+  utensils: Utensils,
+  train: TrainFront,
+  car: Car,
+  'shopping-bag': ShoppingBag,
+  'graduation-cap': GraduationCap,
+  film: Film,
+  receipt: Receipt,
+  'heart-pulse': HeartPulse,
+  layers: Layers,
+  coffee: Coffee,
+  home: Home,
+  gamepad: Gamepad2,
+  music: Music,
+  plane: Plane,
+  smartphone: Smartphone,
+  book: BookOpen,
+  dumbbell: Dumbbell,
+  sparkles: Sparkles,
+};
+
+export const ICON_CHOICES = [
+  { key: 'utensils', label: 'Food' },
+  { key: 'coffee', label: 'Cafe' },
+  { key: 'train', label: 'Transit' },
+  { key: 'car', label: 'Drive' },
+  { key: 'plane', label: 'Flight' },
+  { key: 'shopping-bag', label: 'Shopping' },
+  { key: 'graduation-cap', label: 'Study' },
+  { key: 'book', label: 'Books' },
+  { key: 'film', label: 'Media' },
+  { key: 'music', label: 'Music' },
+  { key: 'gamepad', label: 'Gaming' },
+  { key: 'receipt', label: 'Bills' },
+  { key: 'home', label: 'Rent' },
+  { key: 'smartphone', label: 'Tech' },
+  { key: 'heart-pulse', label: 'Health' },
+  { key: 'dumbbell', label: 'Fitness' },
+  { key: 'sparkles', label: 'Personal' },
+  { key: 'layers', label: 'General' },
+];
+
+export function getCategoryIconComponent(iconKey) {
+  return CATEGORY_ICON_MAP[iconKey] || Layers;
+}
