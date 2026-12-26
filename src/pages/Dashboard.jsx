@@ -1,155 +1,155 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Info, PiggyBank, Plus, ReceiptText, Sparkles, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarClock, Info, PiggyBank, Plus, ReceiptText, Sparkles, Wallet } from 'lucide-react';
 import { Buddy } from '../components/Brand';
-import { Button, EmptyState, ProgressBar, Segmented } from '../components/ui';
-import { CategoryDonut, SpendingArea } from '../components/charts';
-import TransactionRow from '../components/TransactionRow';
+import { Button, EmptyState, ProgressBar } from '../components/ui';
+import { SpendingArea } from '../components/charts';
+import TransactionRow, { CategoryIcon } from '../components/TransactionRow';
 import { useData } from '../context/DataContext';
 import { useCoach } from '../context/CoachContext';
 import { useQuickAdd } from '../context/QuickAddContext';
-import { addDays, availableBalance, billBuckets, buildInsights, byCategory, dailyLimit, goalPlan, monthEnd, monthStart, spendingSeries, totals } from '../lib/calc';
+import { useToast } from '../context/ToastContext';
+import { addDays, availableBalance, billBuckets, budgetStatus, buildInsights, dailyLimit, frequentExpenses, goalPlan, monthStart, spendingSeries, totals } from '../lib/calc';
 import { relativeDue } from '../lib/dates';
 import { useDocumentTitle } from '../lib/hooks';
+
+/** The one thing that needs attention right now (at most two). */
+function useAlerts({ bills, budgets, transactions, today, fmt }) {
+  return useMemo(() => {
+    const out = []; const { overdue, dueSoon } = billBuckets(bills, today);
+    if (overdue.length) out.push({ id: 'od', tone: 'bad', icon: AlertTriangle, text: `${overdue.length} bill${overdue.length > 1 ? 's are' : ' is'} overdue (${fmt(overdue.reduce((s, b) => s + Number(b.amount), 0))})`, to: '/plan?tab=bills', cta: 'Review' });
+    else if (dueSoon[0]) out.push({ id: 'soon', tone: 'warn', icon: CalendarClock, text: `${dueSoon[0].title} · ${fmt(dueSoon[0].amount)} · ${relativeDue(dueSoon[0].due_date, today).toLowerCase()}`, to: '/plan?tab=bills', cta: 'Open' });
+    const hot = budgets.map((b) => ({ b, s: budgetStatus(b, transactions, today) })).filter((x) => x.s.active && x.s.state !== 'ok').sort((a, c) => c.s.pct - a.s.pct)[0];
+    if (hot) out.push({ id: 'bud', tone: hot.s.state === 'over' ? 'bad' : 'warn', icon: Wallet, text: hot.s.state === 'over' ? `${hot.b.name} is over by ${fmt(-hot.s.remaining)}` : `${hot.b.name} is ${Math.round(hot.s.pct)}% used`, to: '/plan?tab=budgets', cta: 'See' });
+    return out.slice(0, 2);
+  }, [bills, budgets, transactions, today, fmt]);
+}
 
 function SafeToSpend({ dl, onAsk }) {
   const { fmt } = useData();
   if (!dl) return (
-    <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-6">
+    <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
       <Buddy size="lg" />
-      <div><h2 className="text-2xl font-extrabold">What can you spend today?</h2><p className="text-2 mt-1 max-w-md text-sm">Set a monthly budget and Spendora will work out a safe daily amount from your real spending.</p><Link to="/budgets"><Button className="mt-4"><Wallet className="h-4 w-4" /> Set a monthly budget</Button></Link></div>
+      <div><h1 className="text-2xl font-extrabold sm:text-3xl">What can you spend today?</h1><p className="text-2 mt-1.5 max-w-md text-sm">Set one monthly budget and Spendora works out a safe daily amount from your real spending.</p><Link to="/plan?tab=budgets"><Button className="mt-4"><Wallet className="h-4 w-4" /> Set my monthly budget</Button></Link></div>
     </div>
   );
   const R = 52; const C = 2 * Math.PI * R;
   const used = dl.perDay > 0 ? Math.min(1, dl.spentToday / dl.perDay) : dl.spentToday > 0 ? 1 : 0;
   const color = dl.over ? 'var(--bad)' : used >= 1 ? 'var(--warn)' : 'var(--accent)';
   return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
-      <div className="relative mx-auto h-40 w-40 shrink-0 sm:mx-0" role="img" aria-label={`${fmt(dl.leftToday)} left to spend today`}>
+    <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
+      <div className="relative h-44 w-44 shrink-0" role="img" aria-label={`${fmt(dl.leftToday)} left to spend today`}>
         <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
           <circle cx="60" cy="60" r={R} fill="none" stroke="var(--ring-track)" strokeWidth="11" />
           <circle cx="60" cy="60" r={R} fill="none" stroke={color} strokeWidth="11" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * used} style={{ transition: 'stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)' }} />
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center"><span className="text-3 text-[11px] font-semibold">left today</span><span className="num font-display text-[1.65rem] font-extrabold leading-none">{fmt(dl.leftToday, { compact: dl.leftToday >= 100000 })}</span></div>
+        <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-3 text-xs font-semibold">left today</span><span className="num font-display text-3xl font-extrabold leading-none">{fmt(dl.leftToday, { compact: dl.leftToday >= 100000 })}</span></div>
       </div>
       <div className="min-w-0 flex-1">
-        <h2 className="text-xl font-extrabold sm:text-2xl">{dl.over ? 'You are over this month\u2019s budget' : dl.leftToday > 0 ? 'Safe to spend today' : 'You\u2019ve reached today\u2019s limit'}</h2>
+        <h1 className="text-xl font-extrabold sm:text-2xl">{dl.over ? 'You’re over this month’s budget' : dl.leftToday > 0 ? 'Safe to spend today' : 'You’ve hit today’s limit'}</h1>
         <p className="text-2 mt-1.5 text-sm leading-relaxed">
-          {dl.over ? <>You have spent <b className="num">{fmt(dl.spentMonth)}</b> of your <b className="num">{fmt(dl.budget)}</b> budget — <b className="num">{fmt(-dl.remaining)}</b> over with {dl.daysLeft} day{dl.daysLeft === 1 ? '' : 's'} left.</>
-            : <>Daily limit <b className="num">{fmt(dl.perDay)}</b> = <b className="num">{fmt(dl.remaining + dl.spentToday)}</b> still available across {dl.daysLeft} day{dl.daysLeft === 1 ? '' : 's'}. You’ve spent <b className="num">{fmt(dl.spentToday)}</b> today.</>}
+          {dl.over ? <>Spent <b className="num">{fmt(dl.spentMonth)}</b> of <b className="num">{fmt(dl.budget)}</b> — <b className="num">{fmt(-dl.remaining)}</b> over with {dl.daysLeft} day{dl.daysLeft === 1 ? '' : 's'} left.</>
+            : <>Your daily limit is <b className="num">{fmt(dl.perDay)}</b>. You’ve spent <b className="num">{fmt(dl.spentToday)}</b> today, with {dl.daysLeft} day{dl.daysLeft === 1 ? '' : 's'} left this month.</>}
         </p>
-        <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="soft" onClick={() => onAsk('How much can I spend per day?')}><Sparkles className="h-3.5 w-3.5" /> Ask Buddy about this</Button><Link to="/budgets"><Button size="sm" variant="ghost">Adjust budget</Button></Link></div>
+        <Button size="sm" variant="soft" className="mt-3" onClick={() => onAsk('How much can I spend per day?')}><Sparkles className="h-3.5 w-3.5" /> Ask Buddy</Button>
       </div>
       <Buddy size="md" className="hidden xl:block" />
     </div>
   );
 }
 
-function Stat({ label, value, icon: Icon, tone, sub, to }) {
-  const inner = (
-    <div className="card h-full p-4 sm:p-5">
-      <div className="mb-2 flex items-center justify-between"><span className="text-2 text-[13px] font-semibold">{label}</span><span className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${tone} 16%, transparent)`, color: tone }}><Icon className="h-4 w-4" aria-hidden /></span></div>
-      <p className="num font-display text-[1.45rem] font-extrabold leading-tight sm:text-[1.6rem]">{value}</p>
-      {sub && <p className="text-3 mt-1 text-xs">{sub}</p>}
-    </div>
+/** Your most repeated expenses as buttons: one tap logs it, with Undo. */
+function OneTap({ items }) {
+  const { actions, today, fmt, categoryById } = useData(); const toast = useToast(); const { openAdd } = useQuickAdd();
+  const busy = useRef(new Set()); const [, force] = useState(0);
+  const tap = async (it) => {
+    const key = `${it.description}|${it.category_id}`; if (busy.current.has(key)) return;
+    busy.current.add(key); force((n) => n + 1);
+    try {
+      const row = await actions.addTransaction({ type: 'expense', amount: it.amount, description: it.description, category_id: it.category_id || null, transaction_date: today, payment_method: it.payment_method || 'UPI', notes: null });
+      toast.success(`Added ${it.description} · ${fmt(it.amount)}`, { action: { label: 'Undo', onClick: () => actions.deleteTransaction(row.id).catch((e) => toast.error(e.message)) } });
+    } catch (e) { toast.error(e.message); } finally { busy.current.delete(key); force((n) => n + 1); }
+  };
+  return (
+    <section aria-label="Add in one tap">
+      <h2 className="text-2 mb-2.5 text-sm font-bold">{items.length ? 'Add in one tap' : 'Quick add'}</h2>
+      <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
+        {items.map((it) => (
+          <button key={`${it.description}|${it.category_id}`} onClick={() => tap(it)} disabled={busy.current.has(`${it.description}|${it.category_id}`)} className="card flex shrink-0 items-center gap-3 px-3.5 py-2.5 text-left transition-transform active:scale-95 disabled:opacity-60">
+            <CategoryIcon category={categoryById.get(it.category_id)} size={36} />
+            <span><span className="block max-w-[9rem] truncate text-sm font-bold">{it.description}</span><span className="num text-3 text-xs">{fmt(it.amount)}</span></span>
+          </button>
+        ))}
+        <button onClick={openAdd} className="flex shrink-0 items-center gap-2 rounded-[22px] border border-dashed px-4 py-2.5 text-sm font-bold" style={{ borderColor: 'var(--border-strong)', color: 'var(--accent)' }}><Plus className="h-4 w-4" /> Something else</button>
+      </div>
+      {!items.length && <p className="text-3 mt-1 text-xs">Expenses you repeat (like chai or auto rides) will appear here as one-tap buttons.</p>}
+    </section>
   );
-  return to ? <Link to={to} className="block h-full">{inner}</Link> : inner;
 }
 
-const INSIGHT_ICON = { warn: AlertTriangle, info: Info, good: CheckCircle2 };
-const INSIGHT_COLOR = { warn: 'var(--warn)', info: 'var(--accent)', good: 'var(--good)' };
+const TONE = { bad: ['var(--bad-soft)', 'var(--bad)'], warn: ['var(--warn-soft)', 'var(--warn)'], info: ['var(--accent-soft)', 'var(--accent)'] };
 
 export default function Dashboard() {
-  useDocumentTitle('Dashboard');
+  useDocumentTitle('Home');
   const { transactions, budgets, goals, bills, categories, profile, today, fmt } = useData();
   const { ask } = useCoach(); const { openAdd } = useQuickAdd();
-  const [range, setRange] = useState('30');
+  const alerts = useAlerts({ bills, budgets, transactions, today, fmt });
 
-  const m = useMemo(() => {
-    const from = monthStart(today);
-    return {
-      month: totals(transactions, from, today), bal: availableBalance(transactions, goals), dl: dailyLimit({ budgets, profile, tx: transactions, today }),
-      cats: byCategory(transactions, from, today, categories), upcoming: [...billBuckets(bills, today).overdue, ...billBuckets(bills, today).upcoming].slice(0, 4),
-      insights: buildInsights({ tx: transactions, budgets, bills, goals, categories, today, fmt }).slice(0, 4),
-    };
-  }, [transactions, budgets, goals, bills, categories, profile, today, fmt]);
-
-  const series = useMemo(() => {
-    const from = range === '7' ? addDays(today, -6) : range === '30' ? addDays(today, -29) : monthStart(today);
-    const to = range === 'month' ? monthEnd(today) : today;
-    return spendingSeries(transactions, from, to, 'day');
-  }, [transactions, today, range]);
-  const hasSpend = series.some((d) => d.expense > 0);
-  const activeGoals = goals.filter((g) => !goalPlan(g, today).done).slice(0, 3);
+  const m = useMemo(() => ({
+    month: totals(transactions, monthStart(today), today), bal: availableBalance(transactions, goals), dl: dailyLimit({ budgets, profile, tx: transactions, today }),
+    frequent: frequentExpenses(transactions, today), week: spendingSeries(transactions, addDays(today, -6), today, 'day'),
+    insights: buildInsights({ tx: transactions, budgets, bills, goals, categories, today, fmt }).filter((i) => !['bw-', 'bo-', 'bills-'].some((p) => i.id.startsWith(p))).slice(0, 2),
+  }), [transactions, budgets, goals, bills, categories, profile, today, fmt]);
+  const weekTotal = m.week.reduce((s, d) => s + d.expense, 0);
+  const activeGoals = goals.filter((g) => !goalPlan(g, today).done).slice(0, 2);
 
   if (!transactions.length && !budgets.length && !goals.length && !bills.length) return (
     <div className="card mx-auto max-w-2xl px-6 py-10 text-center sm:py-14">
       <Buddy size="xl" className="mx-auto" />
       <h1 className="mt-2 text-3xl font-extrabold">Welcome{profile?.display_name ? `, ${profile.display_name.split(' ')[0]}` : ''}!</h1>
-      <p className="text-2 mx-auto mt-2 max-w-md text-[15px] leading-relaxed">Your dashboard is empty because you haven't added anything yet — nothing here is made up. Start with one expense or your monthly allowance.</p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3"><Button onClick={openAdd}><Plus className="h-4 w-4" /> Add your first transaction</Button><Link to="/budgets"><Button variant="ghost">Set a budget</Button></Link><Link to="/learn"><Button variant="ghost">Learn the basics</Button></Link></div>
+      <p className="text-2 mx-auto mt-2 max-w-md text-[15px] leading-relaxed">Nothing here is made up, so it starts empty. Add your first expense, or set a monthly budget to see how much you can spend each day.</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3"><Button onClick={openAdd}><Plus className="h-4 w-4" /> Add an expense</Button><Link to="/plan?tab=budgets"><Button variant="ghost">Set a budget</Button></Link></div>
     </div>
   );
 
-  const remaining = m.dl ? m.dl.remaining : null;
   return (
     <div className="space-y-5">
-      <div className="grid gap-5 lg:grid-cols-3">
-        <section className="card relative overflow-hidden p-5 sm:p-7 lg:col-span-2" style={{ background: 'linear-gradient(140deg, var(--surface) 0%, var(--surface-2) 100%)' }} aria-label="Safe to spend today">
-          <SafeToSpend dl={m.dl} onAsk={ask} />
+      {alerts.map((a) => (
+        <Link key={a.id} to={a.to} className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold" style={{ background: TONE[a.tone][0], color: TONE[a.tone][1] }}>
+          <a.icon className="h-5 w-5 shrink-0" /><span className="flex-1">{a.text}</span><span className="flex items-center gap-1 text-xs font-bold">{a.cta} <ArrowRight className="h-3.5 w-3.5" /></span>
+        </Link>
+      ))}
+
+      <section className="card p-5 sm:p-7" style={{ background: 'linear-gradient(140deg, var(--surface) 0%, var(--surface-2) 100%)' }} aria-label="Safe to spend today"><SafeToSpend dl={m.dl} onAsk={ask} /></section>
+
+      <OneTap items={m.frequent} />
+
+      <div className="grid grid-cols-3 gap-3 sm:gap-5">
+        {[['Balance', fmt(m.bal.balance), m.bal.saved > 0 ? `after ${fmt(m.bal.saved, { compact: true })} saved` : null, 'var(--text)', null],
+          ['Spent this month', fmt(m.month.expense), `${fmt(m.month.income, { compact: true })} in`, 'var(--text)', null],
+          ['Left in budget', m.dl ? fmt(m.dl.remaining) : 'Not set', m.dl ? `of ${fmt(m.dl.budget, { compact: true })}` : 'Set a budget', m.dl?.remaining < 0 ? 'var(--bad)' : 'var(--text)', '/plan?tab=budgets']].map(([l, v, sub, c, to]) => {
+          const inner = <div className="card h-full p-3.5 sm:p-5"><p className="text-2 text-xs font-semibold sm:text-[13px]">{l}</p><p className="num font-display mt-1 text-lg font-extrabold leading-tight sm:text-2xl" style={{ color: c }}>{v}</p>{sub && <p className="text-3 mt-0.5 text-[11px] sm:text-xs">{sub}</p>}</div>;
+          return to ? <Link key={l} to={to}>{inner}</Link> : <div key={l}>{inner}</div>;
+        })}
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <section className="card p-5 lg:col-span-3">
+          <div className="mb-1 flex items-baseline justify-between"><h2 className="text-base font-bold">Last 7 days</h2><span className="num text-2 text-sm">{fmt(weekTotal)}</span></div>
+          {weekTotal > 0 ? <SpendingArea data={m.week} height={170} /> : <EmptyState icon={ReceiptText} title="No spending this week" text="Add an expense and your week appears here." />}
         </section>
-        <Stat label="Available balance" value={fmt(m.bal.balance)} icon={Wallet} tone="var(--accent)" sub={m.bal.saved > 0 ? `after ${fmt(m.bal.saved)} set aside for goals` : 'all income − all expenses'} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        <Stat label="Income this month" value={fmt(m.month.income)} icon={TrendingUp} tone="var(--good)" />
-        <Stat label="Spent this month" value={fmt(m.month.expense)} icon={TrendingDown} tone="var(--bad)" />
-        <Stat label="Total savings" value={fmt(m.bal.saved)} icon={PiggyBank} tone="var(--accent-2)" to="/goals" sub={goals.length ? `${goals.length} goal${goals.length > 1 ? 's' : ''}` : 'No goals yet'} />
-        <Stat label="Remaining budget" value={remaining === null ? 'Not set' : fmt(remaining)} icon={Wallet} tone={remaining !== null && remaining < 0 ? 'var(--bad)' : 'var(--warn)'} to="/budgets" sub={remaining === null ? 'Set a monthly budget' : `of ${fmt(m.dl.budget)}`} />
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-3">
         <section className="card p-5 lg:col-span-2">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">Spending overview</h2><Segmented label="Time range" value={range} onChange={setRange} options={[{ value: '7', label: '7D' }, { value: '30', label: '30D' }, { value: 'month', label: 'This month' }]} /></div>
-          {hasSpend ? <SpendingArea data={series} /> : <EmptyState icon={TrendingDown} title="No spending in this period" text="Add an expense and your trend will appear here." action={<Button size="sm" onClick={openAdd}>Add expense</Button>} />}
-        </section>
-        <section className="card p-5">
-          <h2 className="mb-3 text-lg font-bold">Where it went this month</h2>
-          {m.cats.length ? (<>
-            <CategoryDonut rows={m.cats} />
-            <ul className="mt-3 space-y-2">{m.cats.slice(0, 5).map((c) => <li key={c.id} className="flex items-center gap-2.5 text-sm"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color }} /><span className="flex-1 truncate">{c.name}</span><span className="text-3 num text-xs">{Math.round(c.share * 100)}%</span><span className="num w-20 text-right font-semibold">{fmt(c.amount)}</span></li>)}</ul>
-          </>) : <EmptyState icon={ReceiptText} title="No expenses this month" text="Your category breakdown shows up after your first expense." />}
+          <div className="mb-2 flex items-center justify-between"><h2 className="text-base font-bold">Recent</h2><Link to="/transactions" className="flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--accent)' }}>See all <ArrowRight className="h-4 w-4" /></Link></div>
+          <div className="-mx-1.5">{transactions.slice(0, 5).map((t) => <TransactionRow key={t.id} t={t} />)}</div>
         </section>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <section className="card p-5 lg:col-span-2">
-          <div className="mb-2 flex items-center justify-between"><h2 className="text-lg font-bold">Recent transactions</h2><Link to="/transactions" className="flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--accent)' }}>View all <ArrowRight className="h-4 w-4" /></Link></div>
-          {transactions.length ? <div className="-mx-1.5">{transactions.slice(0, 6).map((t) => <TransactionRow key={t.id} t={t} />)}</div> : <EmptyState icon={ReceiptText} title="No transactions yet" action={<Button size="sm" onClick={openAdd}>Add one</Button>} />}
-        </section>
-        <section className="card p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-bold">Upcoming payments</h2><Link to="/bills" className="text-sm font-semibold" style={{ color: 'var(--accent)' }}>Manage</Link></div>
-          {m.upcoming.length ? <ul className="space-y-3">{m.upcoming.map((b) => { const od = b.due_date < today; return (
-            <li key={b.id} className="flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl" style={{ background: od ? 'var(--bad-soft)' : 'var(--peach)', color: od ? 'var(--bad)' : 'var(--peach-ink)' }}><CalendarClock className="h-[18px] w-[18px]" /></span>
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{b.title}</span><span className="text-xs" style={{ color: od ? 'var(--bad)' : 'var(--text-3)' }}>{relativeDue(b.due_date, today)}</span></span><span className="num text-sm font-bold">{fmt(b.amount)}</span></li>); })}</ul>
-            : <EmptyState icon={CalendarClock} title="Nothing due" text="Add rent, hostel fees or subscriptions so they never sneak up on you." action={<Link to="/bills"><Button size="sm" variant="soft">Add a reminder</Button></Link>} />}
-        </section>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-3">
-        <section className="card p-5 lg:col-span-2">
-          <div className="mb-3 flex flex-wrap items-center gap-2"><h2 className="text-lg font-bold">Insights</h2><span className="badge badge-info"><Sparkles className="h-3 w-3" /> Based on your records</span></div>
-          {m.insights.length ? <ul className="space-y-3">{m.insights.map((i) => { const Icon = INSIGHT_ICON[i.tone]; return (
-            <li key={i.id} className="card-flat flex gap-3 p-3.5"><Icon className="mt-0.5 h-5 w-5 shrink-0" style={{ color: INSIGHT_COLOR[i.tone] }} aria-hidden />
-              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{i.title}</p><p className="text-2 mt-0.5 text-[13px] leading-relaxed">{i.body}</p>{i.ask && <button className="mt-1.5 text-xs font-semibold" style={{ color: 'var(--accent)' }} onClick={() => ask(i.ask)}>Ask Buddy about this →</button>}</div></li>); })}</ul>
-            : <EmptyState icon={Sparkles} title="Insights are warming up" text="Once you have a few transactions, budgets or bills, Spendora spots changes and reminders worth knowing about." />}
-        </section>
-        <section className="card p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-bold">Savings progress</h2><Link to="/goals" className="text-sm font-semibold" style={{ color: 'var(--accent)' }}>Goals</Link></div>
-          {activeGoals.length ? <ul className="space-y-4">{activeGoals.map((g) => { const p = goalPlan(g, today); return (<li key={g.id}><div className="mb-1.5 flex items-baseline justify-between gap-2"><span className="truncate text-sm font-semibold">{g.title}</span><span className="text-3 num text-xs">{Math.round(p.pct)}%</span></div><ProgressBar pct={p.pct} label={`${g.title} progress`} /><p className="text-3 num mt-1 text-xs">{fmt(p.current)} of {fmt(p.target)}</p></li>); })}</ul>
-            : <EmptyState icon={PiggyBank} title={goals.length ? 'All goals reached!' : 'No savings goals'} text={goals.length ? 'Nice work. Set a new one whenever you like.' : 'A trip, a laptop, an emergency fund — start with one.'} action={<Link to="/goals"><Button size="sm" variant="soft">{goals.length ? 'View goals' : 'Create a goal'}</Button></Link>} />}
-        </section>
-      </div>
+      {(m.insights.length > 0 || activeGoals.length > 0) && (
+        <div className="grid gap-5 md:grid-cols-2">
+          {m.insights.length > 0 && <section className="card p-5"><h2 className="mb-3 flex items-center gap-2 text-base font-bold">Worth knowing <span className="badge badge-info">From your records</span></h2><ul className="space-y-3">{m.insights.map((i) => <li key={i.id} className="card-flat flex gap-3 p-3.5"><Info className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--accent)' }} /><div className="min-w-0"><p className="text-sm font-semibold">{i.title}</p><p className="text-2 mt-0.5 text-[13px]">{i.body}</p>{i.ask && <button className="mt-1 text-xs font-semibold" style={{ color: 'var(--accent)' }} onClick={() => ask(i.ask)}>Ask Buddy →</button>}</div></li>)}</ul></section>}
+          {activeGoals.length > 0 && <section className="card p-5"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-base font-bold"><PiggyBank className="h-4 w-4" /> Saving for</h2><Link to="/plan?tab=goals" className="text-sm font-semibold" style={{ color: 'var(--accent)' }}>Manage</Link></div><ul className="space-y-4">{activeGoals.map((g) => { const p = goalPlan(g, today); return <li key={g.id}><div className="mb-1.5 flex justify-between gap-2 text-sm"><span className="truncate font-semibold">{g.title}</span><span className="text-3 num text-xs">{Math.round(p.pct)}%</span></div><ProgressBar pct={p.pct} label={`${g.title} progress`} /><p className="text-3 num mt-1 text-xs">{fmt(p.current)} of {fmt(p.target)}</p></li>; })}</ul></section>}
+        </div>
+      )}
     </div>
   );
 }
