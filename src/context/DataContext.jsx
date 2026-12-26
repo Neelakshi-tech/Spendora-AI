@@ -6,6 +6,7 @@ import { useTheme } from './ThemeContext';
 import { AppError, friendlyError, isAuthError, isSetupError } from '../lib/errors';
 import { fetchAll } from '../lib/fetchAll';
 import { nextDueDate, todayISO } from '../lib/calc';
+import { categoryNameForKind } from '../lib/billKinds';
 import { formatMoney } from '../lib/money';
 
 const DataContext = createContext(null);
@@ -147,6 +148,25 @@ export function DataProvider({ children }) {
         }
         return row;
       },
+      autoLogDueBills: async (list, cats, todayStr) => {
+        let made = 0;
+        for (const b of list) {
+          let due = b.due_date; let guard = 0; let paidOn = null;
+          const catId = cats.find((c) => c.name === categoryNameForKind(b.kind))?.id || null;
+          while (due <= todayStr && guard++ < 24) {
+            const { data, error } = await supabase.from('transactions').insert(own({ type: 'expense', amount: b.amount, description: b.title, category_id: catId, transaction_date: due, payment_method: 'UPI', notes: 'Added automatically from Bills', source_key: `bill:${b.id}:${due}` })).select().single();
+            if (error && error.code !== '23505') throw error; // 23505 = already added (e.g. on another device)
+            if (data) { made += 1; setTransactions((l) => [data, ...l].sort(byDateDesc)); }
+            paidOn = due; if (b.frequency === 'once') break; due = nextDueDate(due, b.frequency, due);
+          }
+          if (paidOn) {
+            const patch = b.frequency === 'once' ? { status: 'paid', last_paid_on: paidOn } : { due_date: due, last_paid_on: paidOn };
+            const row = await one(supabase.from('bill_reminders').update(patch).eq('id', b.id));
+            setBills((l) => l.map((x) => (x.id === b.id ? row : x)).sort((a, c) => a.due_date.localeCompare(c.due_date)));
+          }
+        }
+        return made;
+      },
       // ----- profile & notifications & chat
       updateProfile: async (patch) => { const row = await one(supabase.from('profiles').update(patch).eq('id', uid)); setProfile(row); return row; },
       markNotificationRead: async (id) => { setNotifications((l) => l.map((n) => (n.id === id ? { ...n, read: true } : n))); await guard(async () => unwrap(await supabase.from('notifications').update({ read: true }).eq('id', id))); },
@@ -161,6 +181,17 @@ export function DataProvider({ children }) {
       },
     };
   }, [uid, guard, today]);
+
+  // Bills set to "add automatically" turn into expenses once their due date arrives.
+  const autoRan = useRef('');
+  useEffect(() => {
+    if (status !== 'ready' || !uid) return;
+    const due = bills.filter((b) => b.auto_log && b.status === 'pending' && b.due_date <= today);
+    const key = `${uid}:${today}:${due.map((b) => b.id + b.due_date).join(',')}`;
+    if (!due.length || autoRan.current === key) return;
+    autoRan.current = key;
+    actions.autoLogDueBills(due, categories, today).then((n) => { if (n) toast.success(`Added ${n} recurring expense${n > 1 ? 's' : ''} automatically`); }).catch((e) => toast.error(friendlyError(e)));
+  }, [status, uid, bills, today, categories, actions, toast]);
 
   const fmt = useCallback((n, opts) => formatMoney(n, profile?.currency || 'INR', opts), [profile?.currency]);
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
