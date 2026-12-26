@@ -20,9 +20,9 @@ export default function BuddyWidget() {
         </div>
       )}
       <button onClick={() => setOpen(!open)} aria-label={open ? 'Close Spendora Buddy' : 'Open Spendora Buddy'} aria-expanded={open}
-        className={`fixed bottom-[88px] right-4 z-[61] flex h-14 w-14 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95 lg:bottom-6 lg:right-6 lg:h-16 lg:w-16 ${open ? 'max-sm:hidden' : ''}`}
+        className="fixed bottom-6 right-6 z-[61] hidden h-16 w-16 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95 lg:flex"
         style={{ background: 'linear-gradient(135deg, #2A1F66, #4B35B8)', boxShadow: '0 12px 30px -8px rgba(110,80,245,.75), 0 0 0 1px rgba(154,112,255,.5)' }}>
-        <Buddy size="sm" bob={false} className="!h-11 !w-11 lg:!h-12 lg:!w-12" />
+        <Buddy size="sm" bob={false} className="!h-12 !w-12" />
       </button>
     </>
   );
