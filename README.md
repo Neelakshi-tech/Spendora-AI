@@ -49,6 +49,15 @@ Open **Settings → Diagnostics → Run connection test** to confirm the databas
 
 > Never put a Supabase *service_role* key or the Gemini key in a `VITE_` variable — those are public in the browser. This app never needs the service-role key.
 
+## 2b. Update 2 setup (auto-logged bills, email reminders)
+1. Supabase → **SQL Editor** → run `supabase/migrations/002_auto_log_and_email.sql` (once).
+2. **Install on phone:** nothing to set up. Open the deployed site on your phone → Settings → *Install on your phone*.
+3. **Email reminders (optional):**
+   - Create a free account at resend.com and make an API key. (Without your own domain, Resend only lets you email your own address — fine for testing.)
+   - Supabase → Project Settings → API → copy the **service_role** key. It is very powerful: put it ONLY in Vercel env vars, never in `.env` files you commit, never with a `VITE_` prefix.
+   - In Vercel add: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `REMINDER_FROM_EMAIL`, `CRON_SECRET` (any long random text). Redeploy.
+   - A daily job (`vercel.json` → `crons`) emails users who switched on *Settings → Email reminders*. Check **Settings → Diagnostics**.
+
 ## 3. How the AI coach stays honest
 - The browser sends your login token to `/api/coach`; the server reads data **with that token**, so database Row Level Security means it can only ever see *your* rows.
 - All totals/averages/budget numbers are computed in code (`src/lib/calc.js`). The chat shows them in a **“Calculated from your records”** box, separate from **Suggestions**.
@@ -70,7 +79,8 @@ tests/          calc.test.js  → npm test
 - `supabase/tests/` — run against a local Postgres to prove Row Level Security: user B cannot read, change or reference user A’s rows.
 
 ## 6. Honest limits
-- **Reminders** show inside the app (bell + dashboard) when you open it. No phone/browser push when closed.
-- **SMS import** is not possible from a website. Use manual entry or **CSV import**. (A future Android app could do consented SMS parsing; it must never read OTPs.)
+- **Reminders** show on the Home screen, and can be emailed once the email setup above is done. There is no phone push notification.
+- **Auto-logged bills** are added when you open the app on or after the due date (not while it is closed).
+- **SMS:** a website cannot read your inbox. You paste messages yourself (Add → *Paste a bank SMS*); OTP messages are skipped. CSV import also works.
 - **Deleting your login** isn’t in the app (needs a server admin key). “Delete all my data” is.
 - Accounts load up to 20,000 transactions.
