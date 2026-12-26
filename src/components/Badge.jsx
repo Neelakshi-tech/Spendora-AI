@@ -1,0 +1,1 @@
+export function Badge({ tone = 'info', children }) { return <span className={`badge badge-${tone === 'bad' ? 'bad' : tone === 'warn' ? 'warn' : tone === 'good' ? 'good' : 'info'}`}>{children}</span>; }
