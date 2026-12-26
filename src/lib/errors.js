@@ -11,6 +11,7 @@ export function friendlyError(err) {
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) return 'Cannot reach the server. Check your internet connection and try again.';
   if (/jwt|token.*expired|not authenticated|invalid refresh/i.test(msg) || code === 'PGRST301') return 'Your session has expired. Please sign in again.';
   if (code === '42P01' || code === 'PGRST205' || /schema cache|does not exist/i.test(msg)) return 'The database tables are missing. Run the SQL setup script (supabase/migrations/001_init.sql).';
+  if (['PGRST204', '42703'].includes(code) || /column .* (does not exist|of relation)|could not find the .* column/i.test(msg)) return 'Your database needs the latest update. Run supabase/migrations/002_auto_log_and_email.sql in the Supabase SQL Editor.';
   if (code === '23514') return 'One of the values is outside the allowed range. Please check the form.';
   if (code === '23505') return 'That already exists.';
   if (code === '42501' || /row-level security/i.test(msg)) return 'You do not have permission to do that.';
