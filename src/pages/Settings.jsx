@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, Download, KeyRound, LogOut, Moon, Palette, Plus, ShieldCheck, Sun, Tags, Trash2, User } from 'lucide-react';
+import { Activity, Mail, Smartphone, Download, KeyRound, LogOut, Moon, Palette, Plus, ShieldCheck, Sun, Tags, Trash2, User } from 'lucide-react';
 import { Button, ConfirmModal, Field, PageHeader, Segmented } from '../components/ui';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -9,6 +9,7 @@ import { CURRENCIES, formatMoney } from '../lib/money';
 import { parseAmount } from '../lib/validate';
 import { downloadFile, transactionsCSV } from '../lib/csv';
 import { supabase } from '../lib/supabase';
+import { useInstall } from '../lib/useInstall';
 import { friendlyError } from '../lib/errors';
 import { useDocumentTitle, useSubmit } from '../lib/hooks';
 
@@ -27,7 +28,7 @@ function Diagnostics() {
     try { const { error } = await supabase.from('profiles').select('id').limit(1); out.push(error ? ['Database', false, friendlyError(error)] : ['Database', true, `Connected and readable (${Math.round(performance.now() - t0)} ms)`]); } catch (e) { out.push(['Database', false, friendlyError(e)]); }
     try { const { error } = await supabase.from('transactions').select('id').limit(1); out.push(['Tables & security rules', !error, error ? friendlyError(error) : 'Transactions table reachable with your login']); } catch (e) { out.push(['Tables', false, friendlyError(e)]); }
     out.push(['Signed in as', true, user.email]);
-    try { const r = await fetch('/api/health'); const ct = r.headers.get('content-type') || ''; if (!ct.includes('json')) throw new Error('no api'); const h = await r.json(); out.push(['Server API', true, 'Reachable']); out.push(['Supabase env on server', h.supabaseConfigured, h.supabaseConfigured ? 'Configured' : 'Missing SUPABASE_URL / key — Buddy will not work']); out.push(['AI model (Gemini)', h.aiConfigured, h.aiConfigured ? `Configured (${h.aiModel})` : 'No GEMINI_API_KEY — Buddy uses calculated facts + rule-based tips']); } catch { out.push(['Server API', false, 'Not reachable. Locally use `npm run dev`; on Vercel make sure the /api folder deployed.']); }
+    try { const r = await fetch('/api/health'); const ct = r.headers.get('content-type') || ''; if (!ct.includes('json')) throw new Error('no api'); const h = await r.json(); out.push(['Server API', true, 'Reachable']); out.push(['Supabase env on server', h.supabaseConfigured, h.supabaseConfigured ? 'Configured' : 'Missing SUPABASE_URL / key — Buddy will not work']); out.push(['Email reminders (server)', h.emailConfigured, h.emailConfigured ? 'Configured' : 'Not set up — bills still show in the app, but no emails are sent']); out.push(['AI model (Gemini)', h.aiConfigured, h.aiConfigured ? `Configured (${h.aiModel})` : 'No GEMINI_API_KEY — Buddy uses calculated facts + rule-based tips']); } catch { out.push(['Server API', false, 'Not reachable. Locally use `npm run dev`; on Vercel make sure the /api folder deployed.']); }
     setRes(out);
   });
   return (<><p className="text-2 mb-3 text-sm">Checks the real connections. Nothing is changed.</p><Button variant="soft" onClick={run} loading={busy}><Activity className="h-4 w-4" /> Run connection test</Button>
@@ -36,6 +37,7 @@ function Diagnostics() {
 
 export default function Settings() {
   useDocumentTitle('Settings');
+  const install = useInstall();
   const { profile, categories, transactions, actions, fmt } = useData(); const { user, signOut, updatePassword } = useAuth(); const { theme, setTheme } = useTheme(); const toast = useToast();
   const [name, setName] = useState(profile.display_name); const [budget, setBudget] = useState(profile.monthly_budget ? String(profile.monthly_budget) : '');
   const [pw, setPw] = useState(''); const [cat, setCat] = useState(''); const [dataDel, setDataDel] = useState(false); const [catDel, setCatDel] = useState(null); const [errs, setErrs] = useState({});
@@ -67,7 +69,18 @@ export default function Settings() {
           <Button type="submit" loading={savingP}>Save profile</Button>
         </form>
       </Section>
+      <Section icon={Smartphone} title="Install on your phone">
+        {install.installed ? <p className="text-2 text-sm">Spendora is installed on this device. 🎉</p>
+          : install.canPrompt ? <><p className="text-2 mb-3 text-sm">Add Spendora to your home screen to open it like a normal app.</p><Button onClick={install.prompt}><Smartphone className="h-4 w-4" /> Install app</Button></>
+          : install.isIOS ? <p className="text-2 text-sm">On iPhone: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</p>
+          : <p className="text-2 text-sm">On Android Chrome: open the ⋮ menu and tap <b>Install app</b> (or <b>Add to Home screen</b>). On desktop Chrome or Edge, use the install icon in the address bar.</p>}
+      </Section>
       <Section icon={Palette} title="Appearance"><Segmented label="Theme" value={theme} onChange={pickTheme} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /><p className="text-3 mt-2 flex items-center gap-1.5 text-xs">{theme === 'dark' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />} Saved to your account.</p></Section>
+      <Section icon={Mail} title="Email reminders">
+        {'email_reminders' in profile
+          ? <><Toggle label="Email me about bills" desc="A short email when a bill is due in 2 days, today, or a day late. Sent to your login email." checked={Boolean(profile.email_reminders)} onChange={(v) => patch({ email_reminders: v }, v ? 'Email reminders on' : 'Email reminders off')} /><p className="text-3 mt-2 text-xs">Emails only work once the app owner has finished the email setup (see README). Check Diagnostics below.</p></>
+          : <p className="text-2 text-sm">Needs a database update: run <code>supabase/migrations/002_auto_log_and_email.sql</code> in the Supabase SQL Editor, then refresh.</p>}
+      </Section>
       <Section icon={Tags} title="Categories">
         <div className="mb-4 flex flex-wrap gap-2">{categories.map((c) => <span key={c.id} className="chip !cursor-default"><span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />{c.name}{!c.is_default && <button className="-mr-1 ml-1 opacity-70 hover:opacity-100" aria-label={`Delete category ${c.name}`} onClick={() => setCatDel(c)}><Trash2 className="h-3.5 w-3.5" /></button>}</span>)}</div>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addCat(); }}><input className="input" placeholder="New category, e.g. Gifts" aria-label="New category name" maxLength={40} value={cat} onChange={(e) => setCat(e.target.value)} /><Button type="submit" loading={addingCat}><Plus className="h-4 w-4" /> Add</Button></form>
