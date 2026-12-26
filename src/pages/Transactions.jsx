@@ -39,7 +39,7 @@ function ImportModal({ open, onClose }) {
 
 export default function Transactions() {
   useDocumentTitle('Transactions');
-  const { transactions, categories, categoryById, today, fmt, actions } = useData(); const toast = useToast(); const { openAdd, openEdit } = useQuickAdd();
+  const { transactions, categories, categoryById, today, fmt, actions } = useData(); const toast = useToast(); const { openAdd, openEdit, openSms } = useQuickAdd();
   const [f, setF] = useState({ q: '', type: '', cat: '', pay: '', from: '', to: '' });
   const [limit, setLimit] = useState(40); const [detail, setDetail] = useState(null); const [del, setDel] = useState(null); const [imp, setImp] = useState(false);
   const set = (k, v) => { setF((p) => ({ ...p, [k]: v })); setLimit(40); };
@@ -51,7 +51,7 @@ export default function Transactions() {
 
   return (
     <div>
-      <PageHeader title="Transactions" subtitle={`${transactions.length} recorded`} actions={<><Link to="/reports"><Button variant="ghost"><BarChart3 className="h-4 w-4" /> Reports</Button></Link><Button variant="ghost" onClick={() => setImp(true)}><FileUp className="h-4 w-4" /> Import</Button><Button variant="ghost" disabled={!list.length} onClick={() => downloadFile(`spendora-transactions-${today}.csv`, transactionsCSV(list, categories))}><Download className="h-4 w-4" /> Export</Button><Button onClick={openAdd}><Plus className="h-4 w-4" /> Add</Button></>} />
+      <PageHeader title="Transactions" subtitle={`${transactions.length} recorded`} actions={<><Link to="/reports"><Button variant="ghost"><BarChart3 className="h-4 w-4" /> Reports</Button></Link><Button variant="ghost" onClick={openSms}>Paste SMS</Button><Button variant="ghost" onClick={() => setImp(true)}><FileUp className="h-4 w-4" /> Import CSV</Button><Button variant="ghost" disabled={!list.length} onClick={() => downloadFile(`spendora-transactions-${today}.csv`, transactionsCSV(list, categories))}><Download className="h-4 w-4" /> Export</Button><Button onClick={openAdd}><Plus className="h-4 w-4" /> Add</Button></>} />
       <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative sm:col-span-2"><Search className="text-3 pointer-events-none absolute left-3 top-3.5 h-4 w-4" /><input className="input pl-9" placeholder="Search description, notes or amount" aria-label="Search transactions" value={f.q} onChange={(e) => set('q', e.target.value)} /></div>
         <select className="input" aria-label="Filter by type" value={f.type} onChange={(e) => set('type', e.target.value)}><option value="">All types</option><option value="expense">Expenses</option><option value="income">Income</option></select>
