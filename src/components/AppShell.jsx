@@ -4,6 +4,7 @@ import { ChevronDown, Home, LogOut, Moon, Plus, ReceiptText, Settings as Cog, Sp
 import { Logo } from './Brand';
 import { Button, ErrorState, Skeleton } from './ui';
 import TransactionModal from './TransactionModal';
+import SmsImportModal from './SmsImportModal';
 import BuddyWidget from './BuddyWidget';
 import ErrorBoundary from './ErrorBoundary';
 import SetupNeeded from './SetupNeeded';
@@ -57,7 +58,9 @@ export default function AppShell() {
   const openAdd = useCallback(() => setTx({ open: true, editing: null }), []);
   const openEdit = useCallback((t) => setTx({ open: true, editing: t }), []);
   const close = useCallback(() => setTx((s) => ({ ...s, open: false })), []);
-  const ctx = useMemo(() => ({ openAdd, openEdit }), [openAdd, openEdit]);
+  const [sms, setSms] = useState(false);
+  const openSms = useCallback(() => { setTx((s) => ({ ...s, open: false })); setSms(true); }, []);
+  const ctx = useMemo(() => ({ openAdd, openEdit, openSms }), [openAdd, openEdit, openSms]);
   const dateLabel = parseISO(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const name = (profile?.display_name || '').split(' ')[0];
 
@@ -96,7 +99,8 @@ export default function AppShell() {
             <button onClick={openAdd} aria-label="Add expense" className="mx-auto -mt-5 flex h-14 w-14 items-center justify-center rounded-full text-white" style={{ background: 'linear-gradient(135deg,#7B52F5,#9A70FF)', boxShadow: '0 10px 24px -8px rgba(120,80,245,.9), 0 0 0 4px var(--bg)' }}><Plus className="h-6 w-6" /></button>
             {TABS.slice(2).map((n) => <NavLink key={n.to} to={n.to} className={tabClass} style={tabStyle}><n.icon className="h-5 w-5" />{n.label}</NavLink>)}
           </nav>
-          <TransactionModal open={tx.open} onClose={close} editing={tx.editing} />
+          <TransactionModal open={tx.open} onClose={close} editing={tx.editing} onSms={openSms} />
+          <SmsImportModal open={sms} onClose={() => setSms(false)} />
           <BuddyWidget />
         </>)}
       </div>
