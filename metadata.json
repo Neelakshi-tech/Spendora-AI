@@ -1,8 +1,0 @@
-{
-  "name": "Spendora AI",
-  "description": "Spendora AI \u2014 Your Money. Your Decisions. Your Control. A student-focused personal financial companion for pocket money planning, smart expense tracking, and group expense splitting.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}
