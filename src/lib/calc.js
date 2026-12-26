@@ -295,3 +295,25 @@ export function buildSummary({ profile, categories, tx, budgets, goals, bills, t
     recentTransactions: tx.slice(0, 10).map((t) => ({ date: t.transaction_date, type: t.type, amount: Number(t.amount), description: t.description, category: categories.find((c) => c.id === t.category_id)?.name || 'Uncategorized' })),
   };
 }
+
+/** Expenses the user repeats often (same description + category), for one-tap adding. */
+export function frequentExpenses(tx, today, limit = 6) {
+  const since = addDays(today, -90);
+  const groups = new Map();
+  for (const t of tx) {
+    if (t.type !== 'expense' || t.transaction_date < since || t.transaction_date > today) continue;
+    const name = normName(t.description);
+    if (name.length < 2) continue;
+    const key = `${name}|${t.category_id || ''}`;
+    const g = groups.get(key) || { items: [] };
+    g.items.push(t); groups.set(key, g);
+  }
+  return [...groups.values()]
+    .filter((g) => g.items.length >= 2)
+    .map((g) => {
+      const latest = g.items.reduce((a, b) => (b.transaction_date > a.transaction_date ? b : a));
+      return { description: latest.description, category_id: latest.category_id, payment_method: latest.payment_method, amount: round2(median(g.items.map((i) => Number(i.amount)))), count: g.items.length, last: latest.transaction_date };
+    })
+    .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last))
+    .slice(0, limit);
+}

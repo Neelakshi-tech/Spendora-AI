@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableBalance, billBuckets, budgetStatus, buildInsights, byCategory, compareMonths, dailyLimit, detectRecurring, detectUnusual, goalPlan, nextDueDate, totals } from '../src/lib/calc.js';
+import { frequentExpenses, availableBalance, billBuckets, budgetStatus, buildInsights, byCategory, compareMonths, dailyLimit, detectRecurring, detectUnusual, goalPlan, nextDueDate, totals } from '../src/lib/calc.js';
 import { buildFacts, detectIntent } from '../src/lib/coachLogic.js';
 import { buildSummary } from '../src/lib/calc.js';
 import { parseTransactionsCSV, toCSV } from '../src/lib/csv.js';
@@ -81,4 +81,11 @@ test('csv import parsing and validation', () => {
 test('amount validation', () => {
   assert.equal(parseAmount('1,250.50'), 1250.5); assert.ok(Number.isNaN(parseAmount('abc')));
   assert.ok(validateAmount('')); assert.ok(validateAmount('-5')); assert.ok(validateAmount('0')); assert.ok(validateAmount('1e12')); assert.equal(validateAmount('99.99'), null);
+});
+
+test('frequent expenses power one-tap adding', () => {
+  const chai = ['2026-03-01', '2026-03-03', '2026-03-05'].map((d) => tx('expense', 20, d, 'f', 'Chai'));
+  const once = tx('expense', 500, '2026-03-04', 't', 'Shoes');
+  const f = frequentExpenses([...chai, once, tx('income', 100, '2026-03-02', null, 'Chai')], today);
+  assert.equal(f.length, 1); assert.equal(f[0].description, 'Chai'); assert.equal(f[0].amount, 20); assert.equal(f[0].count, 3);
 });
