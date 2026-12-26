@@ -4,6 +4,7 @@ import { frequentExpenses, availableBalance, billBuckets, budgetStatus, buildIns
 import { buildFacts, detectIntent } from '../src/lib/coachLogic.js';
 import { buildSummary } from '../src/lib/calc.js';
 import { parseTransactionsCSV, toCSV } from '../src/lib/csv.js';
+import { parseSms, splitMessages } from '../src/lib/smsParse.js';
 import { parseAmount, validateAmount } from '../src/lib/validate.js';
 
 const today = '2026-03-10';
@@ -88,4 +89,15 @@ test('frequent expenses power one-tap adding', () => {
   const once = tx('expense', 500, '2026-03-04', 't', 'Shoes');
   const f = frequentExpenses([...chai, once, tx('income', 100, '2026-03-02', null, 'Chai')], today);
   assert.equal(f.length, 1); assert.equal(f[0].description, 'Chai'); assert.equal(f[0].amount, 20); assert.equal(f[0].count, 3);
+});
+
+test('SMS parsing: debit, credit, OTP skipped, no amount', () => {
+  const a = parseSms('Rs.250.00 debited from A/c XX1234 on 05-03-26 to VPA swiggy@icici (UPI Ref 4455). Avl bal Rs 5,000', today);
+  assert.equal(a.ok, true); assert.equal(a.type, 'expense'); assert.equal(a.amount, 250); assert.equal(a.description, 'Swiggy'); assert.equal(a.date, '2026-03-05'); assert.equal(a.categoryName, 'Food');
+  const b = parseSms('INR 5,000.00 credited to your a/c XX1234 on 01-Mar-26 by UPI from Mom Kumari. Ref 99', today);
+  assert.equal(b.type, 'income'); assert.equal(b.amount, 5000); assert.equal(b.date, '2026-03-01'); assert.equal(b.description, 'Mom Kumari');
+  assert.equal(parseSms('123456 is your OTP for txn of Rs 500. Do not share it.', today).ok, false);
+  assert.equal(parseSms('Hello, your parcel is on the way', today).ok, false);
+  assert.equal(splitMessages('Rs 10 debited to a\n\nRs 20 debited to b').length, 2);
+  assert.equal(splitMessages('Rs 10 debited to a\nRs 20 debited to b').length, 2);
 });
