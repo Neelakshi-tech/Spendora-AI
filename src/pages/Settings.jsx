@@ -1,555 +1,94 @@
-import { useRef, useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  Download,
-  FileJson,
-  FolderArchive,
-  FolderPlus,
-  Moon,
-  RotateCcw,
-  Save,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  Trash2,
-  Upload,
-} from 'lucide-react';
-import { CATEGORY_COLOR_SWATCHES, CURRENCIES } from '../data/defaultData';
-import { useSpendWise } from '../context/SpendWiseContext';
-import { buildBackupPayload } from '../services/expenseService';
-import { ICON_CHOICES, getCategoryIconComponent } from '../utils/categoryIcons';
-import { exportTransactionsToCSV } from '../utils/formatters';
-import ConfirmDialog from '../components/ConfirmDialog';
+import { useEffect, useState } from 'react';
+import { Activity, Bell, Download, KeyRound, LogOut, Moon, Palette, Plus, ShieldCheck, Sun, Tags, Trash2, User } from 'lucide-react';
+import { Button, ConfirmModal, Field, PageHeader, Segmented } from '../components/ui';
+import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { useToast } from '../context/ToastContext';
+import { CURRENCIES, formatMoney } from '../lib/money';
+import { parseAmount } from '../lib/validate';
+import { downloadFile, transactionsCSV } from '../lib/csv';
+import { supabase } from '../lib/supabase';
+import { friendlyError } from '../lib/errors';
+import { useDocumentTitle, useSubmit } from '../lib/hooks';
+
+const Section = ({ icon: Icon, title, children, id }) => (
+  <section id={id} className="card p-5 sm:p-6"><h2 className="mb-4 flex items-center gap-2.5 text-lg font-bold"><span className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}><Icon className="h-4 w-4" /></span>{title}</h2>{children}</section>
+);
+const Toggle = ({ checked, onChange, label, desc }) => (
+  <label className="flex cursor-pointer items-center justify-between gap-4 py-2.5"><span><span className="block text-sm font-semibold">{label}</span>{desc && <span className="text-3 block text-xs">{desc}</span>}</span>
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="relative h-7 w-12 shrink-0 rounded-full transition-colors" style={{ background: checked ? 'var(--accent)' : 'var(--border-strong)' }}><span className="absolute top-1 h-5 w-5 rounded-full bg-white transition-all" style={{ left: checked ? 24 : 4 }} /></button></label>
+);
+
+function Diagnostics() {
+  const { user } = useAuth(); const [res, setRes] = useState(null);
+  const [run, busy] = useSubmit(async () => {
+    const out = []; const t0 = performance.now();
+    try { const { error } = await supabase.from('profiles').select('id').limit(1); out.push(error ? ['Database', false, friendlyError(error)] : ['Database', true, `Connected and readable (${Math.round(performance.now() - t0)} ms)`]); } catch (e) { out.push(['Database', false, friendlyError(e)]); }
+    try { const { error } = await supabase.from('transactions').select('id').limit(1); out.push(['Tables & security rules', !error, error ? friendlyError(error) : 'Transactions table reachable with your login']); } catch (e) { out.push(['Tables', false, friendlyError(e)]); }
+    out.push(['Signed in as', true, user.email]);
+    try { const r = await fetch('/api/health'); const ct = r.headers.get('content-type') || ''; if (!ct.includes('json')) throw new Error('no api'); const h = await r.json(); out.push(['Server API', true, 'Reachable']); out.push(['Supabase env on server', h.supabaseConfigured, h.supabaseConfigured ? 'Configured' : 'Missing SUPABASE_URL / key — Buddy will not work']); out.push(['AI model (Gemini)', h.aiConfigured, h.aiConfigured ? `Configured (${h.aiModel})` : 'No GEMINI_API_KEY — Buddy uses calculated facts + rule-based tips']); } catch { out.push(['Server API', false, 'Not reachable. Locally use `npm run dev`; on Vercel make sure the /api folder deployed.']); }
+    setRes(out);
+  });
+  return (<><p className="text-2 mb-3 text-sm">Checks the real connections. Nothing is changed.</p><Button variant="soft" onClick={run} loading={busy}><Activity className="h-4 w-4" /> Run connection test</Button>
+    {res && <ul className="mt-4 space-y-2">{res.map(([n, ok, d]) => <li key={n} className="card-flat flex items-start gap-3 p-3 text-sm"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ok ? 'var(--good)' : 'var(--bad)' }} /><span><b>{n}</b><br /><span className="text-2">{d}</span></span></li>)}</ul>}</>);
+}
 
 export default function Settings() {
-  const {
-    expenses,
-    categories,
-    categoryBudgets,
-    settings,
-    groups,
-    handleUpdateSettings,
-    handleAddCategory,
-    handleDeleteCategory,
-    handleImportBackup,
-    handleClearAllData,
-    handleLoadDemoData,
-    addToast,
-  } = useSpendWise();
+  useDocumentTitle('Settings');
+  const { profile, categories, transactions, actions, fmt } = useData(); const { user, signOut, updatePassword } = useAuth(); const { theme, setTheme } = useTheme(); const toast = useToast();
+  const [name, setName] = useState(profile.display_name); const [budget, setBudget] = useState(profile.monthly_budget ? String(profile.monthly_budget) : '');
+  const [pw, setPw] = useState(''); const [cat, setCat] = useState(''); const [dataDel, setDataDel] = useState(false); const [catDel, setCatDel] = useState(null); const [errs, setErrs] = useState({});
+  useEffect(() => { setName(profile.display_name); setBudget(profile.monthly_budget ? String(profile.monthly_budget) : ''); }, [profile.display_name, profile.monthly_budget]);
+  const prefs = profile.notification_prefs || {};
+  const patch = async (p, msg) => { try { await actions.updateProfile(p); if (msg) toast.success(msg); } catch (e) { toast.error(e.message); } };
 
-  const [displayName, setDisplayName] = useState(settings.displayName || 'Neelakshi');
-  const [studentStatus, setStudentStatus] = useState(
-    settings.studentStatus || 'College Student · Hostel'
-  );
-  const [currency, setCurrency] = useState(settings.currency || 'INR');
-  const [monthlyBudget, setMonthlyBudget] = useState(
-    settings.monthlyBudget ? String(settings.monthlyBudget) : ''
-  );
-  const [theme, setTheme] = useState(settings.theme || 'dark');
-
-  const [newCatName, setNewCatName] = useState('');
-  const [newCatColor, setNewCatColor] = useState(CATEGORY_COLOR_SWATCHES[0]);
-  const [newCatIcon, setNewCatIcon] = useState('sparkles');
-  const [catError, setCatError] = useState('');
-
-  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
-  const fileInputRef = useRef(null);
-
-  const handleSavePreferences = (e) => {
-    e.preventDefault();
-    const cleanName = displayName.trim() || 'Student';
-    const cleanStatus = studentStatus.trim() || 'College Student';
-    const parsedBudget = Math.max(0, Number(monthlyBudget) || 0);
-    handleUpdateSettings({
-      displayName: cleanName,
-      studentStatus: cleanStatus,
-      currency,
-      monthlyBudget: parsedBudget,
-      theme,
-    });
-  };
-
-  const handleCreateCategory = (e) => {
-    e.preventDefault();
-    const res = handleAddCategory({
-      name: newCatName,
-      color: newCatColor,
-      icon: newCatIcon,
-    });
-    if (!res.ok) {
-      setCatError(res.error);
-      return;
-    }
-    setCatError('');
-    setNewCatName('');
-  };
-
-  const onDeleteCustomCategory = (catName) => {
-    const res = handleDeleteCategory(catName);
-    if (!res.ok) {
-      addToast({
-        type: 'warning',
-        title: 'Cannot delete category',
-        message: res.error,
-      });
-    }
-  };
-
-  const handleExportCSV = () => {
-    if (expenses.length === 0) {
-      addToast({
-        type: 'warning',
-        title: 'No transactions to export',
-        message: 'Add at least one transaction before exporting CSV.',
-      });
-      return;
-    }
-    exportTransactionsToCSV(expenses, settings.currency);
-    addToast({
-      type: 'success',
-      title: 'CSV exported',
-      message: `Exported ${expenses.length} transactions.`,
-    });
-  };
-
-  const handleExportJSONBackup = () => {
-    const payload = buildBackupPayload({
-      expenses,
-      categories,
-      categoryBudgets,
-      settings,
-      groups,
-    });
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `spendora-ai-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    addToast({
-      type: 'success',
-      title: 'JSON backup downloaded',
-      message: `Backed up ${expenses.length} transactions and ${groups.length} group splits.`,
-    });
-  };
-
-  const handleBackupFileSelected = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const res = handleImportBackup(text);
-      if (res.ok) {
-        // Sync local form fields with restored settings
-        const parsed = JSON.parse(text);
-        const restoredSettings = parsed?.data?.settings || parsed?.settings;
-        if (restoredSettings) {
-          setDisplayName(restoredSettings.displayName || 'Student');
-          setStudentStatus(restoredSettings.studentStatus || 'College Student');
-          setCurrency(restoredSettings.currency || 'INR');
-          setMonthlyBudget(
-            restoredSettings.monthlyBudget ? String(restoredSettings.monthlyBudget) : ''
-          );
-          setTheme(restoredSettings.theme || 'dark');
-        }
-      }
-    } catch {
-      addToast({
-        type: 'error',
-        title: 'Restore failed',
-        message: 'Could not read the selected JSON backup file.',
-      });
-    } finally {
-      e.target.value = '';
-    }
-  };
+  const [saveProfile, savingP] = useSubmit(async () => {
+    const e = {}; if (name.trim().length > 60) e.name = 'Keep it under 60 characters.';
+    let mb = null; if (budget.trim()) { mb = parseAmount(budget); if (!Number.isFinite(mb) || mb < 0 || mb > 1e9) e.budget = 'Enter a valid amount.'; }
+    setErrs(e); if (Object.keys(e).length) return; await patch({ display_name: name.trim(), monthly_budget: mb }, 'Profile saved');
+  });
+  const [changePw, savingPw] = useSubmit(async () => { if (pw.length < 8) { setErrs({ pw: 'Use at least 8 characters.' }); return; } setErrs({}); try { await updatePassword(pw); setPw(''); toast.success('Password changed'); } catch (e) { setErrs({ pw: friendlyError(e) }); } });
+  const [addCat, addingCat] = useSubmit(async () => { const n = cat.trim(); if (!n) return; if (n.length > 40) { toast.error('Category names can be up to 40 characters.'); return; } if (categories.some((c) => c.name.toLowerCase() === n.toLowerCase())) { toast.error('You already have that category.'); return; } try { await actions.addCategory(n, ['#FF8A5B', '#34D399', '#F472B6', '#50D9E8', '#FBBF24', '#A78BFA'][categories.length % 6]); setCat(''); toast.success('Category added'); } catch (e) { toast.error(e.message); } });
+  const [delCat, delingCat] = useSubmit(async () => { try { await actions.deleteCategory(catDel.id); toast.success('Category deleted'); setCatDel(null); } catch (e) { toast.error(e.message); } });
+  const [wipe, wiping] = useSubmit(async () => { try { await actions.deleteAllData(); toast.success('All your data was deleted'); setDataDel(false); } catch (e) { toast.error(e.message); } });
+  const pickTheme = (t) => { setTheme(t); patch({ theme: t }); };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-6"
-    >
-      <div>
-        <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-[#F5F5FA]">
-          Settings
-        </h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-[#A3A9BD]">
-          Profile, theme, categories, and backups
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Profile & Theme */}
-        <section className="sw-surface rounded-2xl p-6 lg:col-span-6">
-          <h3 className="font-display text-base font-bold text-slate-900 dark:text-[#F5F5FA]">
-            Profile &amp; Theme
-          </h3>
-
-          <form onSubmit={handleSavePreferences} className="mt-5 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="settings-name"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  Display Name
-                </label>
-                <input
-                  id="settings-name"
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Your name"
-                  className="sw-input h-11 w-full rounded-xl px-3.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-student-status"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  Student Profile Label
-                </label>
-                <input
-                  id="settings-student-status"
-                  type="text"
-                  value={studentStatus}
-                  onChange={(e) => setStudentStatus(e.target.value)}
-                  placeholder="e.g., Hostel Student · B.Tech"
-                  className="sw-input h-11 w-full rounded-xl px-3.5 text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="settings-currency"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  Currency
-                </label>
-                <select
-                  id="settings-currency"
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="sw-input h-11 w-full rounded-xl px-3 text-sm cursor-pointer"
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-budget"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  Monthly Allowance
-                </label>
-                <input
-                  id="settings-budget"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={monthlyBudget}
-                  onChange={(e) => setMonthlyBudget(e.target.value)}
-                  placeholder="6000"
-                  className="sw-input font-mono-num h-11 w-full rounded-xl px-3.5 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <span className="mb-2 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Appearance Theme
-              </span>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTheme('dark');
-                    handleUpdateSettings({ theme: 'dark' }, true);
-                  }}
-                  className={`flex h-11 items-center justify-center gap-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    theme === 'dark'
-                      ? 'border-violet-500 bg-violet-500/15 text-violet-700 dark:text-violet-300'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-[#A3A9BD] dark:hover:bg-white/5'
-                  }`}
-                >
-                  <Moon className="h-4 w-4" />
-                  <span>Dark Mode</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTheme('light');
-                    handleUpdateSettings({ theme: 'light' }, true);
-                  }}
-                  className={`flex h-11 items-center justify-center gap-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    theme === 'light'
-                      ? 'border-violet-500 bg-violet-500/15 text-violet-700 dark:text-violet-300'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-[#A3A9BD] dark:hover:bg-white/5'
-                  }`}
-                >
-                  <Sun className="h-4 w-4" />
-                  <span>Light Mode</span>
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-5 text-xs font-semibold text-white shadow-md shadow-violet-600/25 hover:brightness-110 cursor-pointer"
-            >
-              <Save className="h-4 w-4" />
-              <span>Save Preferences</span>
-            </button>
-          </form>
-        </section>
-
-        {/* Categories */}
-        <section className="sw-surface rounded-2xl p-6 lg:col-span-6">
-          <div className="flex items-center gap-2">
-            <FolderPlus className="h-4 w-4 text-violet-500" />
-            <h3 className="font-display text-base font-bold text-slate-900 dark:text-[#F5F5FA]">
-              Categories
-            </h3>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <PageHeader title="Settings" subtitle={user.email} />
+      <Section icon={User} title="Profile & money preferences">
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); saveProfile(); }} noValidate>
+          <Field label="Display name" error={errs.name}>{(p) => <input {...p} className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />}</Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Currency" hint={`Example: ${formatMoney(1234.5, profile.currency)}`}>{(p) => <select {...p} className="input" value={profile.currency} onChange={(e) => patch({ currency: e.target.value }, 'Currency updated')}>{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.symbol} {c.code} — {c.name}</option>)}</select>}</Field>
+            <Field label="Monthly budget (optional)" error={errs.budget} hint="Used for your daily limit if you haven't made an overall budget.">{(p) => <input {...p} className="input num" inputMode="decimal" placeholder="e.g. 8000" value={budget} onChange={(e) => setBudget(e.target.value)} />}</Field>
           </div>
-
-          <form onSubmit={handleCreateCategory} className="mt-4 space-y-3.5">
-            <div>
-              <label
-                htmlFor="new-category-name"
-                className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-              >
-                New Category Name
-              </label>
-              <input
-                id="new-category-name"
-                type="text"
-                placeholder="e.g., Hostel, Mess, Coffee, Printing"
-                value={newCatName}
-                onChange={(e) => {
-                  setNewCatName(e.target.value);
-                  if (catError) setCatError('');
-                }}
-                className="sw-input h-10 w-full rounded-xl px-3.5 text-sm"
-              />
-              {catError && <p className="mt-1 text-xs font-medium text-rose-500">{catError}</p>}
-            </div>
-
-            <div>
-              <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Color Accent
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {CATEGORY_COLOR_SWATCHES.map((swatch) => (
-                  <button
-                    key={swatch}
-                    type="button"
-                    aria-label={`Select color ${swatch}`}
-                    onClick={() => setNewCatColor(swatch)}
-                    className={`h-7 w-7 rounded-full transition-transform cursor-pointer ${
-                      newCatColor === swatch
-                        ? 'scale-110 ring-2 ring-offset-2 ring-violet-500 dark:ring-offset-[#171D35]'
-                        : 'hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: swatch }}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Icon
-              </span>
-              <div className="grid grid-cols-6 gap-2 sm:grid-cols-9">
-                {ICON_CHOICES.map((choice) => {
-                  const IconComp = getCategoryIconComponent(choice.key);
-                  const selected = newCatIcon === choice.key;
-                  return (
-                    <button
-                      key={choice.key}
-                      type="button"
-                      title={choice.label}
-                      aria-label={`Icon ${choice.label}`}
-                      onClick={() => setNewCatIcon(choice.key)}
-                      className={`flex h-9 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
-                        selected
-                          ? 'border-violet-500 bg-violet-500/15 text-violet-600 dark:text-violet-300'
-                          : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:text-[#A3A9BD] dark:hover:bg-white/5'
-                      }`}
-                    >
-                      <IconComp className="h-4 w-4" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-violet-600 px-4 text-xs font-semibold text-white hover:bg-violet-500 cursor-pointer"
-            >
-              <FolderPlus className="h-4 w-4" />
-              <span>Add Category</span>
-            </button>
-          </form>
-
-          <div className="mt-5 border-t border-slate-200/70 pt-4 dark:border-white/10">
-            <p className="mb-2.5 text-xs font-semibold text-slate-500 dark:text-[#A3A9BD]">
-              Active Categories ({categories.length})
-            </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {categories.map((cat) => {
-                const IconComp = getCategoryIconComponent(cat.icon);
-                return (
-                  <div
-                    key={cat.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-white/[0.08] dark:bg-[#101429]"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
-                        style={{ backgroundColor: `${cat.color}22`, color: cat.color }}
-                      >
-                        <IconComp className="h-3.5 w-3.5" />
-                      </div>
-                      <span className="truncate text-xs font-medium text-slate-800 dark:text-slate-200">
-                        {cat.name}
-                      </span>
-                    </div>
-                    {!cat.isDefault ? (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteCustomCategory(cat.name)}
-                        aria-label={`Delete ${cat.name} category`}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    ) : (
-                      <span className="text-[11px] text-slate-400">Default</span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* Backup & Reset */}
-      <section className="sw-surface rounded-2xl p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#9567FF]" />
-            <h3 className="font-display text-base font-bold text-slate-900 dark:text-[#F5F4FF]">
-              Backup &amp; Reset
-            </h3>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-[#A3A9C4]">
-            <ShieldCheck className="h-4 w-4 text-emerald-500" />
-            Saved privately on your device
-          </span>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#101429] dark:text-slate-200 dark:hover:bg-[#202743] cursor-pointer"
-          >
-            <Download className="h-4 w-4 text-sky-500" />
-            <span>Export CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportJSONBackup}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#101429] dark:text-slate-200 dark:hover:bg-[#202743] cursor-pointer"
-          >
-            <FileJson className="h-4 w-4 text-violet-500" />
-            <span>Save Backup</span>
-          </button>
-
-          <a
-            href="/api/download-zip"
-            download="Spendora-AI.zip"
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#101429] dark:text-slate-200 dark:hover:bg-[#202743]"
-          >
-            <FolderArchive className="h-4 w-4 text-indigo-500" />
-            <span>Download Project ZIP</span>
-          </a>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleBackupFileSelected}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#101429] dark:text-slate-200 dark:hover:bg-[#202743] cursor-pointer"
-          >
-            <Upload className="h-4 w-4 text-cyan-500" />
-            <span>Restore Backup</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              handleLoadDemoData();
-              setDisplayName('Neelakshi');
-              setStudentStatus('College Student · Hostel');
-              setCurrency('INR');
-              setMonthlyBudget('6000');
-              setTheme('dark');
-            }}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#101429] dark:text-slate-200 dark:hover:bg-[#202743] cursor-pointer"
-          >
-            <RotateCcw className="h-4 w-4 text-emerald-500" />
-            <span>Load Sample Data</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setConfirmClearOpen(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 text-xs font-semibold text-rose-600 hover:bg-rose-500 hover:text-white dark:text-rose-400 dark:hover:bg-rose-600 dark:hover:text-white cursor-pointer"
-          >
-            <Trash2 className="h-4 w-4" />
-            <span>Clear All Data</span>
-          </button>
-        </div>
-      </section>
-
-      <ConfirmDialog
-        open={confirmClearOpen}
-        title="Clear all application data?"
-        message="This will remove all recorded transactions, category limits, monthly allowance, and group splits from your browser storage. Default categories will remain."
-        confirmLabel="Clear Everything"
-        onConfirm={() => {
-          handleClearAllData();
-          setMonthlyBudget('');
-          setConfirmClearOpen(false);
-        }}
-        onCancel={() => setConfirmClearOpen(false)}
-      />
-    </motion.div>
+          <Button type="submit" loading={savingP}>Save profile</Button>
+        </form>
+      </Section>
+      <Section icon={Palette} title="Appearance"><Segmented label="Theme" value={theme} onChange={pickTheme} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /><p className="text-3 mt-2 flex items-center gap-1.5 text-xs">{theme === 'dark' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />} Saved to your account.</p></Section>
+      <Section icon={Bell} title="Notifications">
+        <Toggle label="Bill reminders" desc="Show a notice when a bill is due within 3 days or overdue." checked={prefs.bills !== false} onChange={(v) => patch({ notification_prefs: { ...prefs, bills: v } })} />
+        <Toggle label="Budget alerts" desc="Show a notice when a budget reaches its alert level." checked={prefs.budgets !== false} onChange={(v) => patch({ notification_prefs: { ...prefs, budgets: v } })} />
+        <p className="text-3 mt-2 text-xs">Notices appear inside Spendora when you open it. Phone push notifications are not available yet.</p>
+      </Section>
+      <Section icon={Tags} title="Categories">
+        <div className="mb-4 flex flex-wrap gap-2">{categories.map((c) => <span key={c.id} className="chip !cursor-default"><span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />{c.name}{!c.is_default && <button className="-mr-1 ml-1 opacity-70 hover:opacity-100" aria-label={`Delete category ${c.name}`} onClick={() => setCatDel(c)}><Trash2 className="h-3.5 w-3.5" /></button>}</span>)}</div>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addCat(); }}><input className="input" placeholder="New category, e.g. Gifts" aria-label="New category name" maxLength={40} value={cat} onChange={(e) => setCat(e.target.value)} /><Button type="submit" loading={addingCat}><Plus className="h-4 w-4" /> Add</Button></form>
+      </Section>
+      <Section icon={ShieldCheck} title="Privacy & data">
+        <Toggle label="Let Spendora Buddy read my records" desc="When on, the AI Coach reads a summary of your own transactions, budgets, goals and bills to answer questions. Totals are calculated by the app; if an AI model is configured, a summary (not your login) is sent to it." checked={profile.ai_data_sharing} onChange={(v) => patch({ ai_data_sharing: v }, v ? 'Buddy can read your records' : 'Buddy access turned off')} />
+        <div className="mt-3 flex flex-wrap gap-2"><Button variant="ghost" disabled={!transactions.length} onClick={() => downloadFile('spendora-my-transactions.csv', transactionsCSV(transactions, categories))}><Download className="h-4 w-4" /> Download my transactions</Button><Button variant="ghost" onClick={async () => { try { await actions.clearChat(); toast.success('Chat history cleared'); } catch (e) { toast.error(e.message); } }}>Clear chat history</Button><Button variant="danger-soft" onClick={() => setDataDel(true)}><Trash2 className="h-4 w-4" /> Delete all my data</Button></div>
+        <p className="text-3 mt-3 text-xs">Spendora never reads your SMS, OTPs or bank logins. Fully deleting your login (not just your data) is not available in the app yet.</p>
+      </Section>
+      <Section icon={KeyRound} title="Account">
+        <form className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start" onSubmit={(e) => { e.preventDefault(); changePw(); }} noValidate><Field className="flex-1" error={errs.pw}>{(p) => <input {...p} type="password" autoComplete="new-password" className="input" placeholder="New password (8+ characters)" aria-label="New password" value={pw} onChange={(e) => setPw(e.target.value)} />}</Field><Button type="submit" variant="soft" loading={savingPw}>Change password</Button></form>
+        <Button variant="ghost" onClick={() => signOut()}><LogOut className="h-4 w-4" /> Log out</Button>
+      </Section>
+      <Section icon={Activity} title="Diagnostics"><Diagnostics /></Section>
+      <ConfirmModal open={dataDel} title="Delete all your data?" message={`This permanently deletes all ${transactions.length} transactions, budgets, goals, bills, notifications and chat history. Your login and categories stay. This cannot be undone.`} confirmLabel="Delete everything" onClose={() => setDataDel(false)} onConfirm={wipe} busy={wiping} />
+      <ConfirmModal open={Boolean(catDel)} title={`Delete “${catDel?.name}”?`} message="Transactions in this category become “Uncategorized”. Budgets for this category are removed." onClose={() => setCatDel(null)} onConfirm={delCat} busy={delingCat} />
+    </div>
   );
 }
