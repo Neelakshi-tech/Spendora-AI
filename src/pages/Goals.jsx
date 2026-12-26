@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Minus, Pencil, PiggyBank, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Pencil, PiggyBank, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Badge } from '../components/Badge';
 import { Button, ConfirmModal, EmptyState, Field, Modal, PageHeader, ProgressBar } from '../components/ui';
 import { useData } from '../context/DataContext';
@@ -74,7 +74,7 @@ export default function Goals() {
             <div className="my-3"><ProgressBar pct={p.pct} state={p.done ? 'done' : 'ok'} label={`${g.title} progress`} /></div>
             <p className="text-2 num text-sm">{Math.round(p.pct)}% saved{!p.done && ` · ${fmt(p.remaining)} to go`}</p>
             {p.perMonth > 0 && <p className="text-3 mt-1 text-xs">About {fmt(p.perMonth)} a month would reach it{p.monthsLeft ? ` in ${p.monthsLeft} month${p.monthsLeft > 1 ? 's' : ''}` : ''}. An estimate, not a promise.</p>}
-            <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" onClick={() => setContrib({ goal: g, mode: 'add' })}><Plus className="h-3.5 w-3.5" /> Add money</Button>{p.current > 0 && <Button size="sm" variant="ghost" onClick={() => setContrib({ goal: g, mode: 'withdraw' })} aria-label={`Take money out of ${g.title}`}><Minus className="h-3.5 w-3.5" /></Button>}<Button size="sm" variant="soft" onClick={() => ask(`Help me plan my ${g.title} goal.`, 'help_save')}><Sparkles className="h-3.5 w-3.5" /> Plan</Button><Button size="sm" variant="ghost" onClick={() => setModal({ open: true, editing: g })} aria-label={`Edit ${g.title}`}><Pencil className="h-3.5 w-3.5" /></Button><Button size="sm" variant="danger-soft" onClick={() => setDel(g)} aria-label={`Delete ${g.title}`}><Trash2 className="h-3.5 w-3.5" /></Button></div>
+            <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" onClick={() => setContrib({ goal: g, mode: 'add' })}><Plus className="h-3.5 w-3.5" /> Add money</Button><Button size="sm" variant="soft" onClick={() => ask(`Help me plan my ${g.title} goal.`, 'help_save')}><Sparkles className="h-3.5 w-3.5" /> Plan</Button><Button size="sm" variant="ghost" onClick={() => setModal({ open: true, editing: g })} aria-label={`Edit ${g.title}`}><Pencil className="h-3.5 w-3.5" /></Button><Button size="sm" variant="danger-soft" onClick={() => setDel(g)} aria-label={`Delete ${g.title}`}><Trash2 className="h-3.5 w-3.5" /></Button></div>
           </article>); })}</div>)}
       <GoalModal open={modal.open} editing={modal.editing} onClose={() => setModal((m) => ({ ...m, open: false }))} />
       <ContribModal goal={contrib.goal} mode={contrib.mode} onClose={() => setContrib((c) => ({ ...c, goal: null }))} />
