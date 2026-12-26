@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, Bell, Download, KeyRound, LogOut, Moon, Palette, Plus, ShieldCheck, Sun, Tags, Trash2, User } from 'lucide-react';
+import { Activity, Download, KeyRound, LogOut, Moon, Palette, Plus, ShieldCheck, Sun, Tags, Trash2, User } from 'lucide-react';
 import { Button, ConfirmModal, Field, PageHeader, Segmented } from '../components/ui';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -68,11 +68,6 @@ export default function Settings() {
         </form>
       </Section>
       <Section icon={Palette} title="Appearance"><Segmented label="Theme" value={theme} onChange={pickTheme} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} /><p className="text-3 mt-2 flex items-center gap-1.5 text-xs">{theme === 'dark' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />} Saved to your account.</p></Section>
-      <Section icon={Bell} title="Notifications">
-        <Toggle label="Bill reminders" desc="Show a notice when a bill is due within 3 days or overdue." checked={prefs.bills !== false} onChange={(v) => patch({ notification_prefs: { ...prefs, bills: v } })} />
-        <Toggle label="Budget alerts" desc="Show a notice when a budget reaches its alert level." checked={prefs.budgets !== false} onChange={(v) => patch({ notification_prefs: { ...prefs, budgets: v } })} />
-        <p className="text-3 mt-2 text-xs">Notices appear inside Spendora when you open it. Phone push notifications are not available yet.</p>
-      </Section>
       <Section icon={Tags} title="Categories">
         <div className="mb-4 flex flex-wrap gap-2">{categories.map((c) => <span key={c.id} className="chip !cursor-default"><span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />{c.name}{!c.is_default && <button className="-mr-1 ml-1 opacity-70 hover:opacity-100" aria-label={`Delete category ${c.name}`} onClick={() => setCatDel(c)}><Trash2 className="h-3.5 w-3.5" /></button>}</span>)}</div>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addCat(); }}><input className="input" placeholder="New category, e.g. Gifts" aria-label="New category name" maxLength={40} value={cat} onChange={(e) => setCat(e.target.value)} /><Button type="submit" loading={addingCat}><Plus className="h-4 w-4" /> Add</Button></form>

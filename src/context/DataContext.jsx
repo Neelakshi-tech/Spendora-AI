@@ -5,7 +5,7 @@ import { useToast } from './ToastContext';
 import { useTheme } from './ThemeContext';
 import { AppError, friendlyError, isAuthError, isSetupError } from '../lib/errors';
 import { fetchAll } from '../lib/fetchAll';
-import { billBuckets, budgetStatus, daysBetween, nextDueDate, todayISO } from '../lib/calc';
+import { nextDueDate, todayISO } from '../lib/calc';
 import { formatMoney } from '../lib/money';
 
 const DataContext = createContext(null);
@@ -161,29 +161,6 @@ export function DataProvider({ children }) {
       },
     };
   }, [uid, guard, today]);
-
-  // ----- in-app notifications (created when you open the app; no background push)
-  const prefs = profile?.notification_prefs || {};
-  useEffect(() => {
-    if (status !== 'ready' || !uid) return;
-    const want = [];
-    if (prefs.bills !== false) {
-      const { overdue, dueSoon } = billBuckets(bills, today);
-      for (const b of overdue) want.push({ type: 'bill', title: `${b.title} is overdue`, body: `${formatMoney(b.amount, profile.currency)} was due on ${b.due_date}.`, link: '/bills', dedupe_key: `bill-overdue:${b.id}:${b.due_date}` });
-      for (const b of dueSoon) { const d = daysBetween(today, b.due_date); want.push({ type: 'bill', title: `${b.title} is due ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`}`, body: `${formatMoney(b.amount, profile.currency)} due on ${b.due_date}.`, link: '/bills', dedupe_key: `bill-due:${b.id}:${b.due_date}` }); }
-    }
-    if (prefs.budgets !== false) {
-      for (const b of budgets) { const s = budgetStatus(b, transactions, today); if (!s.active || s.state === 'ok') continue; want.push({ type: 'budget', title: s.state === 'over' ? `${b.name} is over budget` : `${b.name} is ${Math.round(s.pct)}% used`, body: `${formatMoney(s.spent, profile.currency)} of ${formatMoney(s.amount, profile.currency)} spent.`, link: '/budgets', dedupe_key: `budget:${b.id}:${s.from}:${s.state}` }); }
-    }
-    const known = new Set(notifications.map((n) => n.dedupe_key));
-    const fresh = want.filter((w) => !known.has(w.dedupe_key));
-    if (!fresh.length) return;
-    (async () => {
-      const { data, error } = await supabase.from('notifications').upsert(fresh.map((f) => ({ ...f, user_id: uid })), { onConflict: 'user_id,dedupe_key', ignoreDuplicates: true }).select();
-      if (!error && data?.length) setNotifications((l) => [...data, ...l].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))));
-    })();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, uid, bills, budgets, transactions, today, prefs.bills, prefs.budgets]);
 
   const fmt = useCallback((n, opts) => formatMoney(n, profile?.currency || 'INR', opts), [profile?.currency]);
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
