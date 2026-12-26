@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
+import Onboarding, { skipKey } from '../components/Onboarding';
+import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, CalendarClock, Info, PiggyBank, Plus, ReceiptText, Sparkles, Wallet } from 'lucide-react';
 import { Buddy } from '../components/Brand';
@@ -92,7 +94,8 @@ const TONE = { bad: ['var(--bad-soft)', 'var(--bad)'], warn: ['var(--warn-soft)'
 export default function Dashboard() {
   useDocumentTitle('Home');
   const { transactions, budgets, goals, bills, categories, profile, today, fmt } = useData();
-  const { ask } = useCoach(); const { openAdd } = useQuickAdd();
+  const { ask } = useCoach(); const { openAdd } = useQuickAdd(); const { user } = useAuth();
+  const [skipped, setSkipped] = useState(() => { try { return localStorage.getItem(skipKey(user.id)) === '1'; } catch { return false; } });
   const alerts = useAlerts({ bills, budgets, transactions, today, fmt });
 
   const m = useMemo(() => ({
@@ -103,7 +106,9 @@ export default function Dashboard() {
   const weekTotal = m.week.reduce((s, d) => s + d.expense, 0);
   const activeGoals = goals.filter((g) => !goalPlan(g, today).done).slice(0, 2);
 
-  if (!transactions.length && !budgets.length && !goals.length && !bills.length) return (
+  const fresh = !transactions.length && !budgets.length && !goals.length && !bills.length;
+  if (fresh && !skipped) return <Onboarding onSkip={() => { try { localStorage.setItem(skipKey(user.id), '1'); } catch { /* ignore */ } setSkipped(true); }} />;
+  if (fresh) return (
     <div className="card mx-auto max-w-2xl px-6 py-10 text-center sm:py-14">
       <Buddy size="xl" className="mx-auto" />
       <h1 className="mt-2 text-3xl font-extrabold">Welcome{profile?.display_name ? `, ${profile.display_name.split(' ')[0]}` : ''}!</h1>
