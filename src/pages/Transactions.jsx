@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { Download, FileUp, Pencil, Plus, ReceiptText, Search, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { BarChart3, Download, FileUp, Pencil, Plus, ReceiptText, Search, Trash2 } from 'lucide-react';
 import { Button, ConfirmModal, EmptyState, Field, Modal, PageHeader } from '../components/ui';
 import TransactionRow, { CategoryIcon } from '../components/TransactionRow';
 import { useData } from '../context/DataContext';
@@ -50,7 +51,7 @@ export default function Transactions() {
 
   return (
     <div>
-      <PageHeader title="Transactions" subtitle={`${transactions.length} recorded`} actions={<><Button variant="ghost" onClick={() => setImp(true)}><FileUp className="h-4 w-4" /> Import</Button><Button variant="ghost" disabled={!list.length} onClick={() => downloadFile(`spendora-transactions-${today}.csv`, transactionsCSV(list, categories))}><Download className="h-4 w-4" /> Export</Button><Button onClick={openAdd}><Plus className="h-4 w-4" /> Add</Button></>} />
+      <PageHeader title="Transactions" subtitle={`${transactions.length} recorded`} actions={<><Link to="/reports"><Button variant="ghost"><BarChart3 className="h-4 w-4" /> Reports</Button></Link><Button variant="ghost" onClick={() => setImp(true)}><FileUp className="h-4 w-4" /> Import</Button><Button variant="ghost" disabled={!list.length} onClick={() => downloadFile(`spendora-transactions-${today}.csv`, transactionsCSV(list, categories))}><Download className="h-4 w-4" /> Export</Button><Button onClick={openAdd}><Plus className="h-4 w-4" /> Add</Button></>} />
       <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative sm:col-span-2"><Search className="text-3 pointer-events-none absolute left-3 top-3.5 h-4 w-4" /><input className="input pl-9" placeholder="Search description, notes or amount" aria-label="Search transactions" value={f.q} onChange={(e) => set('q', e.target.value)} /></div>
         <select className="input" aria-label="Filter by type" value={f.type} onChange={(e) => set('type', e.target.value)}><option value="">All types</option><option value="expense">Expenses</option><option value="income">Income</option></select>

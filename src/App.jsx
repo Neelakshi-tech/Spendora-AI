@@ -14,12 +14,9 @@ import { isConfigured } from './lib/supabase';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Transactions = lazy(() => import('./pages/Transactions'));
-const Budgets = lazy(() => import('./pages/Budgets'));
-const Goals = lazy(() => import('./pages/Goals'));
-const Bills = lazy(() => import('./pages/Bills'));
+const Plan = lazy(() => import('./pages/Plan'));
 const Coach = lazy(() => import('./pages/Coach'));
 const Reports = lazy(() => import('./pages/Reports'));
-const Learn = lazy(() => import('./pages/Learn'));
 const Settings = lazy(() => import('./pages/Settings'));
 
 function Protected() {
@@ -60,12 +57,13 @@ export default function App() {
                   <Route element={<Protected />}>
                     <Route path="/dashboard" element={page(Dashboard)} />
                     <Route path="/transactions" element={page(Transactions)} />
-                    <Route path="/budgets" element={page(Budgets)} />
-                    <Route path="/goals" element={page(Goals)} />
-                    <Route path="/bills" element={page(Bills)} />
+                    <Route path="/plan" element={page(Plan)} />
+                    <Route path="/budgets" element={<Navigate to="/plan?tab=budgets" replace />} />
+                    <Route path="/goals" element={<Navigate to="/plan?tab=goals" replace />} />
+                    <Route path="/bills" element={<Navigate to="/plan?tab=bills" replace />} />
                     <Route path="/coach" element={page(Coach)} />
                     <Route path="/reports" element={page(Reports)} />
-                    <Route path="/learn" element={page(Learn)} />
+                    <Route path="/learn" element={<Navigate to="/dashboard" replace />} />
                     <Route path="/settings" element={page(Settings)} />
                   </Route>
                   <Route path="*" element={<NotFound />} />
