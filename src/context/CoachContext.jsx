@@ -35,7 +35,7 @@ export function CoachProvider({ children }) {
       if (!ct.includes('application/json')) throw Object.assign(new Error(res.status === 404 ? "Buddy's server isn't running here. Start the app with `npm run dev`, or deploy the /api folder (see README)." : 'Buddy returned an unexpected response. Please try again.'), { status: res.status });
       const data = await res.json();
       if (!res.ok) throw Object.assign(new Error(data.message || 'Buddy ran into a problem.'), { status: res.status, code: data.error });
-      const meta = { facts: data.facts, mode: data.mode, notice: data.notice, intent: data.intent, model: data.model };
+      const meta = { facts: data.facts, mode: data.mode, notice: data.notice, intent: data.intent, model: data.model, verified: data.verified, sources: data.sources };
       const reply = { id: `tmp-${++localId}`, role: 'assistant', content: data.suggestions, meta, created_at: new Date().toISOString() };
       setChat((l) => [...l, reply]);
       actions.addChat('assistant', data.suggestions, meta).catch(() => {});

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { BookOpenCheck, Calculator, Lightbulb, PiggyBank, ReceiptText, RefreshCw, SendHorizonal, Sparkles, Trash2, TrendingUp } from 'lucide-react';
+import { BookOpenCheck, Calculator, Lightbulb, PiggyBank, ReceiptText, RefreshCw, SendHorizonal, ShieldCheck, Sparkles, Trash2, TrendingUp } from 'lucide-react';
 import { Buddy } from './Brand';
 import { Button } from './ui';
 import { useCoach } from '../context/CoachContext';
@@ -19,7 +19,28 @@ function Rich({ text }) {
   return <div className="space-y-2 text-sm leading-relaxed">{items}</div>;
 }
 
+function AiBubble({ m }) {
+  const [open, setOpen] = useState(false);
+  const sources = m.meta?.sources || [];
+  return (
+    <div className="flex max-w-[92%] gap-2.5">
+      <Buddy size="xs" bob={false} className="mt-1" />
+      <div className="min-w-0 space-y-1.5">
+        <div className="rounded-2xl rounded-tl-md px-4 py-3" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}><Rich text={m.content} /></div>
+        {m.meta?.verified && (
+          <div className="px-1">
+            <button className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--good)' }} onClick={() => setOpen(!open)} aria-expanded={open}><ShieldCheck className="h-3.5 w-3.5" /> Numbers checked against your records · {open ? 'hide' : 'what I looked at'}</button>
+            {open && <ul className="text-2 mt-1.5 list-disc space-y-0.5 pl-6 text-xs">{sources.map((s) => <li key={s}>{s}</li>)}</ul>}
+          </div>
+        )}
+        {m.meta?.notice && <p className="text-3 px-1 text-xs">{m.meta.notice}</p>}
+      </div>
+    </div>
+  );
+}
+
 function AssistantBubble({ m }) {
+  if (m.meta?.mode === 'ai') return <AiBubble m={m} />;
   const facts = m.meta?.facts || [];
   return (
     <div className="flex max-w-[92%] gap-2.5">
