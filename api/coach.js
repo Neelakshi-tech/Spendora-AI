@@ -9,14 +9,16 @@
  *  - Totals are calculated in code (src/lib/calc.js); the AI only writes suggestions.
  */
 import { createClient } from '@supabase/supabase-js';
-import { GoogleGenAI } from '@google/genai';
 import { buildSummary, toISO } from '../src/lib/calc.js';
 import { fetchAll } from '../src/lib/fetchAll.js';
+import { DEFAULT_MODEL, makeClient, runAgent, sourcesOf } from '../src/lib/server/coachAgent.js';
 import { buildFacts, detectIntent, localSuggestions, SYSTEM_PROMPT } from '../src/lib/coachLogic.js';
 
 const env = (...names) => names.map((n) => (process.env[n] || '').trim()).find(Boolean) || '';
 const geminiKey = () => { const k = env('GEMINI_API_KEY'); return !k || k === 'MY_GEMINI_API_KEY' ? '' : k; };
-export const geminiModel = () => env('GEMINI_MODEL') || 'gemini-3.8-flash';
+export const geminiModel = () => env('GEMINI_MODEL') || DEFAULT_MODEL;
+export const geminiBaseUrl = () => env('GEMINI_BASE_URL'); // only for testing against a fake server
+export const aiClient = () => makeClient(geminiKey(), geminiBaseUrl());
 export const supabaseConfig = () => ({ url: env('SUPABASE_URL', 'VITE_SUPABASE_URL'), key: env('SUPABASE_PUBLISHABLE_KEY', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_SUPABASE_ANON_KEY') });
 export const aiConfigured = () => Boolean(geminiKey());
 
@@ -60,6 +62,11 @@ export default async function handler(req, res) {
     if (pe) throw pe;
     if (profile && profile.ai_data_sharing === false) return send(res, 403, { error: 'AI_SHARING_OFF', message: 'AI data access is turned off. You can turn it on in Settings → Privacy.' });
 
+    // Daily cap on questions per user, so AI costs stay predictable. Change with COACH_DAILY_LIMIT.
+    const cap = Number(env('COACH_DAILY_LIMIT')) || 100;
+    const { count: askedToday } = await sb.from('chat_history').select('id', { count: 'exact', head: true }).eq('role', 'user').gte('created_at', today);
+    if (askedToday && askedToday > cap) return send(res, 429, { error: 'DAILY_LIMIT', message: `You've reached today's limit of ${cap} questions. Buddy will be back tomorrow.` });
+
     const [cats, tx, buds, goals, bills] = await Promise.all([
       sb.from('categories').select('*'),
       fetchAll(() => sb.from('transactions').select('*').order('transaction_date', { ascending: false }).order('id')),
@@ -74,26 +81,26 @@ export default async function handler(req, res) {
     let suggestions = localSuggestions(intent, summary, message).map((t) => `- ${t}`).join('\n');
     let mode = 'local'; let notice;
 
+    let verified = false; let sources = []; let usedModel = null;
     if (geminiKey() && summary.transactionCount > 0) {
       try {
-        const history = (Array.isArray(body.history) ? body.history : []).slice(-4).map((m) => `${m.role === 'user' ? 'User' : 'Buddy'}: ${String(m.content || '').slice(0, 300)}`).join('\n');
-        const ai = new GoogleGenAI({ apiKey: geminiKey() });
-        const r = await ai.models.generateContent({
-          model: geminiModel(),
-          contents: `USER SUMMARY (JSON, source of truth):\n${JSON.stringify(summary)}\n\nCALCULATED FACTS already shown to the user:\n${facts.map((x) => `- ${x}`).join('\n')}\n\nRECENT CHAT:\n${history || 'none'}\n\nQUESTION: ${message}`,
-          config: { systemInstruction: SYSTEM_PROMPT, temperature: 0.4, maxOutputTokens: 700 },
-        });
-        const text = (r.text || '').trim();
-        if (text) { suggestions = text; mode = 'ai'; }
+        const history = (Array.isArray(body.history) ? body.history : []).slice(-6).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content || '').slice(0, 1500) }));
+        const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('AI_TIMEOUT')), 25000));
+        const r = await Promise.race([runAgent({ ai: aiClient(), preferredModel: geminiModel(), message, history, ctx: { profile, categories: cats.data, tx, budgets: buds.data, goals: goals.data, bills: bills.data, today } }), timeout]);
+        if (r.ok) { suggestions = r.text; mode = 'ai'; verified = r.used.length > 0; sources = sourcesOf(r.used); usedModel = r.model; }
+        else notice = r.reason === 'unverified' ? 'I could not fully verify the AI’s numbers against your records, so I’m showing the calculated facts instead. Try rephrasing or ask again.' : 'The AI could not complete that answer, so here are the calculated facts and tips instead.';
       } catch (e) {
-        console.error('[coach] AI model error:', e?.message || e);
-        notice = /API key|API_KEY|PERMISSION|403|401/i.test(String(e?.message)) ? 'The AI model rejected the API key, so these are rule-based tips.'
-          : /not found|404|model/i.test(String(e?.message)) ? `The AI model "${geminiModel()}" was not found — set GEMINI_MODEL to a valid model. Showing rule-based tips.`
-          : 'The AI model is unavailable right now, so these are rule-based tips.';
+        console.error('[coach] AI error:', e?.message || e);
+        const m = String(e?.message);
+        notice = /AI_TIMEOUT/.test(m) ? 'The AI took too long, so these are calculated facts and rule-based tips.'
+          : /API key|API_KEY|PERMISSION|403|401|unauthenticated/i.test(m) ? 'The AI rejected the API key, so these are rule-based tips. Check GEMINI_API_KEY.'
+          : /not found|404/i.test(m) ? `No usable AI model was found for "${geminiModel()}". Set GEMINI_MODEL to a valid model name. Showing rule-based tips.`
+          : /429|quota|exhausted|RESOURCE/i.test(m) ? 'The AI usage limit was reached, so these are rule-based tips. Try again later.'
+          : 'The AI is unavailable right now, so these are rule-based tips.';
       }
     } else if (!geminiKey()) notice = 'AI model not configured on the server — showing calculated facts and rule-based tips.';
 
-    return send(res, 200, { intent, facts, suggestions, mode, notice, model: mode === 'ai' ? geminiModel() : null });
+    return send(res, 200, { intent, facts: mode === 'ai' ? [] : facts, suggestions, mode, notice, verified, sources, model: usedModel });
   } catch (e) {
     console.error('[coach] error:', e?.message || e);
     if (/JWT|token/i.test(String(e?.message))) return send(res, 401, { error: 'UNAUTHENTICATED', message: 'Your session has expired. Please sign in again.' });
