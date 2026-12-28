@@ -59,10 +59,14 @@ Open **Settings → Diagnostics → Run connection test** to confirm the databas
    - A daily job (`vercel.json` → `crons`) emails users who switched on *Settings → Email reminders*. Check **Settings → Diagnostics**.
 
 ## 3. How the AI coach stays honest
-- The browser sends your login token to `/api/coach`; the server reads data **with that token**, so database Row Level Security means it can only ever see *your* rows.
-- All totals/averages/budget numbers are computed in code (`src/lib/calc.js`). The chat shows them in a **“Calculated from your records”** box, separate from **Suggestions**.
-- Without `GEMINI_API_KEY` (or if the model is unavailable) Buddy still works using rule-based tips and says so. `GEMINI_MODEL` defaults to `gemini-3.8-flash`; change it if Google renames models.
-- You can switch Buddy’s access off in **Settings → Privacy**.
+1. You ask a question. The browser sends your login token to `/api/coach`.
+2. The server reads **your** rows only (database Row Level Security), fresh on every question — so answers reflect what you added a second ago.
+3. Gemini is given **tools** (spending totals, transactions search, budgets, goals, bills, comparisons, "can I afford this"). Our code runs them; **Gemini never does the maths**.
+4. Gemini writes the answer. Then `src/lib/server/verify.js` **checks every number** in it against what the tools returned. One correction round is allowed.
+5. If a number still cannot be verified, the invented answer is **thrown away** and calculated facts + rule-based tips are shown instead.
+6. Verified answers show "✓ Numbers checked against your records" and a "what I looked at" list.
+
+Setup: put `GEMINI_API_KEY` (from aistudio.google.com/apikey) in `.env` / Vercel. Then **Settings → Diagnostics → Run connection test**: the *AI live test* line makes a real call. If your `GEMINI_MODEL` name is wrong or retired, Spendora finds a working Gemini "flash" model automatically and tells you which to set. Each user is limited to `COACH_DAILY_LIMIT` questions per day (default 100). You can switch Buddy's access off in **Settings → Privacy**.
 
 ## 4. Project map
 ```
